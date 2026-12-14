@@ -34,6 +34,7 @@ def fit_xgboost(
         tree_method="hist",
         n_estimators=config["n_estimators"],
         max_depth=config["max_depth"],
+        min_child_weight=config.get("min_child_weight", 1),
         learning_rate=config["learning_rate"],
         subsample=config["subsample"],
         colsample_bytree=config["colsample_bytree"],

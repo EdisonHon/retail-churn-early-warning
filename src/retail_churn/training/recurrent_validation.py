@@ -37,6 +37,10 @@ def run_recurrent_validation(
     device: str = "auto",
     max_epochs: int | None = None,
     output_root: Path = DEFAULT_OUTPUT_ROOT,
+    model_config: dict | None = None,
+    sequence_training: dict | None = None,
+    inputs: ModelInputs | None = None,
+    primary_protocol: str | None = None,
 ) -> Path:
     """Fit one recurrent model and save the selected weights and validation artifacts."""
     if model_name not in SEQUENCE_MODELS:
@@ -46,9 +50,10 @@ def run_recurrent_validation(
     data_config_path = data_config_path or config_root / "data.yaml"
     experiment = yaml.safe_load((config_root / "experiment.yaml").read_text(encoding="utf-8"))
     config_path = config_root / "models" / f"{model_name}.yaml"
-    model_config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+    if model_config is None:
+        model_config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
     seed = int(experiment["seed"]) if seed is None else seed
-    shared = experiment["sequence_training"]
+    shared = experiment["sequence_training"] if sequence_training is None else sequence_training
     settings = SequenceTrainingSettings(
         batch_size=model_config["batch_size"],
         learning_rate=model_config["learning_rate"],
@@ -69,7 +74,8 @@ def run_recurrent_validation(
         raise RuntimeError("CUDA was requested but is unavailable in this PyTorch environment.")
 
     # 1. Load paired inputs and initialize the model and training order with the run seed.
-    inputs = ModelInputs(data_config_path)
+    if inputs is None:
+        inputs = ModelInputs(data_config_path)
     training = inputs.select("train", warning_gap_days)
     validation = inputs.select("validation", warning_gap_days)
     torch.manual_seed(seed)
@@ -104,6 +110,8 @@ def run_recurrent_validation(
         "device": str(training_device),
         "library_versions": {"torch": version("torch"), "scikit-learn": version("scikit-learn")},
     }
+    if primary_protocol is not None:
+        run_config["primary_protocol"] = primary_protocol
     with stage_validation_run(destination) as staging:
         write_validation_artifacts(
             staging,

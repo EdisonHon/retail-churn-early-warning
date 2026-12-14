@@ -111,6 +111,10 @@ class ModelInputs:
         counts = active.groupby(["WarningGapDays", "Split"]).size().unstack()
         return counts.loc[list(self.warning_gap_days), list(ACTIVE_SPLITS)]
 
+    def target_week_counts(self) -> pd.Series:
+        """Return the number of distinct target weeks in each active split."""
+        return self._metadata.groupby("Split")["TargetStart"].nunique().loc[list(ACTIVE_SPLITS)]
+
     def label_availability(self) -> pd.DataFrame:
         """Report next-split warning weeks that start before prior labels are fully observed."""
         rows = []

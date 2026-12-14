@@ -1,0 +1,30 @@
+data_config: configs/data.yaml
+warning_gap_days: [0, 7, 14, 30]
+screening_seed: 4776
+seeds: [4776, 4777, 4778]
+
+# Counts refer to eligible rows for one warning gap.
+splits:
+  train: {weeks: 45, rows: 38104}
+  validation: {weeks: 10, rows: 6135}
+  test: {weeks: 9, rows: 6927}
+
+# Each grid is expanded in this order for the predeclared tie break.
+candidates:
+  logistic_regression:
+    C: [0.01, 0.1, 1.0, 10.0]
+  xgboost:
+    max_depth: [3, 6]
+    min_child_weight: [5, 1]
+  lstm:
+    hidden_size: [64, 128]
+    learning_rate: [0.001, 0.0003]
+  gru:
+    hidden_size: [64, 128]
+    learning_rate: [0.001, 0.0003]
+  cnn_lstm:
+    hidden_size: [64, 128]
+    learning_rate: [0.001, 0.0003]
+  attention_lstm:
+    hidden_size: [64, 128]
+    learning_rate: [0.001, 0.0003]

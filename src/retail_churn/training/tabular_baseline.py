@@ -31,6 +31,9 @@ def run_baseline_validation(
     data_config_path: Path | None = None,
     seed: int | None = None,
     output_root: Path = DEFAULT_OUTPUT_ROOT,
+    model_config: dict | None = None,
+    inputs: ModelInputs | None = None,
+    primary_protocol: str | None = None,
 ) -> Path:
     """Fit on the selected training split and save the matching validation artifacts."""
     if model_name not in BASELINE_MODELS:
@@ -42,13 +45,15 @@ def run_baseline_validation(
         experiment = yaml.safe_load((config_root / "experiment.yaml").read_text(encoding="utf-8"))
         seed = int(experiment["seed"])
     model_config_path = config_root / "models" / f"{model_name}.yaml"
-    model_config = yaml.safe_load(model_config_path.read_text(encoding="utf-8"))
+    if model_config is None:
+        model_config = yaml.safe_load(model_config_path.read_text(encoding="utf-8"))
     destination = output_root / model_name / f"gap_{warning_gap_days}d" / f"seed_{seed}"
     if destination.exists():
         raise FileExistsError(f"A baseline validation run already exists at {destination}.")
 
     # 1. Load the same training and validation samples for either tabular baseline.
-    inputs = ModelInputs(data_config_path)
+    if inputs is None:
+        inputs = ModelInputs(data_config_path)
     training = inputs.select("train", warning_gap_days)
     validation = inputs.select("validation", warning_gap_days)
 
@@ -88,7 +93,16 @@ def run_baseline_validation(
         "best_boosting_rounds": best_boosting_rounds,
         "library_versions": versions,
     }
+    if primary_protocol is not None:
+        run_config["primary_protocol"] = primary_protocol
     with stage_validation_run(destination) as staging:
+        if primary_protocol is not None:
+            if model_name == "logistic_regression":
+                import joblib
+
+                joblib.dump(model, staging / "best_model.joblib")
+            else:
+                model.save_model(staging / "best_model.ubj")
         write_validation_artifacts(
             staging,
             predictions=predictions,
