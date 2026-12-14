@@ -7,6 +7,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pytest
+import yaml
 
 from retail_churn.data.model_inputs import ModelInputBatch
 from retail_churn.training import primary_screening
@@ -220,3 +221,68 @@ def test_primary_checkpoint_supports_frozen_test_replay(
     test_predictions = pd.read_parquet(output / score["prediction_file"])
     assert test_predictions["SampleID"].tolist() == list(range(16, 24))
     assert test_predictions["Probability"].between(0, 1).all()
+
+
+def test_final_validation_plan_preserves_all_locked_settings() -> None:
+    from retail_churn.training.primary_final_validation import final_validation_runs
+    from retail_churn.training.primary_selection import DEFAULT_SELECTION
+
+    protocol = load_primary_protocol()
+    selection = yaml.safe_load(DEFAULT_SELECTION.read_text(encoding="utf-8"))
+    jobs = final_validation_runs(protocol, selection)
+    assert len(jobs) == len({job.relative_path for job in jobs}) == 40
+    assert {job.model for job in jobs} == set(protocol.model_candidates) - {"logistic_regression"}
+    assert {job.gap for job in jobs} == set(protocol.gaps)
+    assert {job.seed for job in jobs} == {4777, 4778}
+    assert all(job.model_config == selection["models"][job.model]["model_config"] for job in jobs)
+
+
+def test_freeze_replays_validation_and_preserves_the_published_lock(
+    synthetic_screening,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from retail_churn.training import primary_validation_lock
+
+    protocol, root, job, requested_splits, synthetic_inputs = synthetic_screening
+    monkeypatch.setattr(primary_validation_lock, "ModelInputs", synthetic_inputs)
+    run_primary_screening(protocol, [job], root, device="cpu")
+    selection = {
+        "models": {job.model: {"candidate": job.candidate, "model_config": job.model_config}}
+    }
+
+    path = primary_validation_lock.freeze_primary_validation(
+        protocol, selection, root, device="cpu"
+    )
+    assert requested_splits == ["train", "validation", "validation"]
+    locked = json.loads(path.read_text(encoding="utf-8"))
+    assert (
+        primary_validation_lock.freeze_primary_validation(protocol, selection, root, device="cpu")
+        == path
+    )
+    assert json.loads(path.read_text(encoding="utf-8")) == locked
+    assert locked["primary_protocol"] == protocol.fingerprint
+    assert [entry["seed"] for entry in locked["runs"]] == list(protocol.seeds)
+    assert {entry["validation_run"] for entry in locked["runs"]} == {job.relative_path.as_posix()}
+    config_path = root / job.relative_path / "validation_metrics.json"
+    metrics = json.loads(config_path.read_text(encoding="utf-8"))
+    assert {entry["threshold"] for entry in locked["runs"]} == {metrics["threshold"]}
+
+    metrics["threshold"] = 0 if metrics["threshold"] else 1
+    config_path.write_text(json.dumps(metrics), encoding="utf-8")
+    with pytest.raises(ValueError, match="validation metrics or cutoff"):
+        primary_validation_lock.freeze_primary_validation(protocol, selection, root, device="cpu")
+    assert json.loads(path.read_text(encoding="utf-8")) == locked
+
+
+def test_freeze_waits_for_all_additional_validation_fits(synthetic_screening) -> None:
+    from retail_churn.training.primary_validation_lock import freeze_primary_validation
+
+    base, root, _, requested_splits, _ = synthetic_screening
+    configs = load_primary_protocol().model_candidates["xgboost"]
+    protocol = replace(base, model_candidates={"xgboost": configs})
+    selection = {"models": {"xgboost": {"candidate": 1, "model_config": configs[0]}}}
+
+    with pytest.raises(ValueError, match="2 pending"):
+        freeze_primary_validation(protocol, selection, root, device="cpu")
+    assert requested_splits == []
+    assert not root.exists()

@@ -2,16 +2,18 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-import numpy as np
 import pandas as pd
 
-from retail_churn.data.model_inputs import ModelInputBatch, ModelInputs
+from retail_churn.data.model_inputs import ModelInputs
+from retail_churn.evaluation.checkpoint_predictions import (
+    checkpoint_sha256,
+    predict_from_checkpoint,
+)
 from retail_churn.evaluation.metrics import evaluate_predictions, make_predictions
 from retail_churn.training.primary_protocol import PrimaryProtocol
 from retail_churn.training.primary_screening import checkpoint_name, read_primary_validation
@@ -29,12 +31,6 @@ class FrozenRun:
     validation_config: dict[str, Any]
     threshold: float
     checkpoint: Path
-
-
-def checkpoint_sha256(checkpoint: Path) -> str:
-    """Identify the exact checkpoint bytes referenced in a frozen manifest."""
-    with checkpoint.open("rb") as file:
-        return hashlib.file_digest(file, "sha256").hexdigest()
 
 
 def read_frozen_runs(
@@ -113,46 +109,6 @@ def read_frozen_runs(
     return runs
 
 
-def _predict_from_checkpoint(run: FrozenRun, batch: ModelInputBatch, device: str) -> np.ndarray:
-    """Use the saved fitted estimator to return probabilities in the input row order."""
-    if run.model == "logistic_regression":
-        import joblib
-
-        return joblib.load(run.checkpoint).predict_proba(batch.tabular)[:, 1]
-
-    if run.model == "xgboost":
-        from xgboost import XGBClassifier
-
-        model = XGBClassifier(n_jobs=1)
-        model.load_model(run.checkpoint)
-        return model.predict_proba(batch.tabular)[:, 1]
-
-    import torch
-
-    from retail_churn.models.sequence_models import build_sequence_model
-
-    if device == "auto":
-        device = "cuda" if torch.cuda.is_available() else "cpu"
-    target = torch.device(device)
-    if target.type == "cuda" and not torch.cuda.is_available():
-        raise RuntimeError("CUDA was requested but is unavailable in this PyTorch environment.")
-    model = build_sequence_model(
-        run.model, input_size=batch.weekly.shape[-1], config=run.validation_config["model_config"]
-    )
-    model.load_state_dict(torch.load(run.checkpoint, weights_only=True, map_location="cpu"))
-    model.to(target).eval()
-    batch_size = run.validation_config["trainer_settings"]["batch_size"]
-    with torch.inference_mode():
-        probabilities = [
-            model(torch.from_numpy(batch.weekly[start : start + batch_size]).to(target))
-            .sigmoid()
-            .cpu()
-            .numpy()
-            for start in range(0, len(batch.weekly), batch_size)
-        ]
-    return np.concatenate(probabilities)
-
-
 def evaluate_frozen_primary(
     protocol: PrimaryProtocol, output_root: Path, lock_file: Path, *, device: str = "auto"
 ) -> Path:
@@ -174,7 +130,9 @@ def evaluate_frozen_primary(
         for run in runs:
             if run.checkpoint not in evaluated:
                 batch = test_batches[run.gap]
-                probabilities = _predict_from_checkpoint(run, batch, device)
+                probabilities = predict_from_checkpoint(
+                    run.model, run.checkpoint, run.validation_config, batch, device=device
+                )
                 predictions = make_predictions(batch.metadata, probabilities)
                 metrics = evaluate_predictions(predictions, run.threshold)
                 relative = (

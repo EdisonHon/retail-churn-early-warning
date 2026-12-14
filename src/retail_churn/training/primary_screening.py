@@ -66,27 +66,75 @@ def read_primary_validation(
     return config, metrics
 
 
+def validation_run_state(
+    directory: Path,
+    protocol: PrimaryProtocol,
+    *,
+    model: str,
+    gap: int,
+    seed: int,
+    model_config: dict[str, Any],
+) -> str:
+    """Classify a run directory against the expected fit and validation artifacts."""
+    if not directory.exists():
+        return "pending"
+    try:
+        config, _ = read_primary_validation(
+            directory, protocol, model=model, gap=gap, fitted_seed=seed
+        )
+        if config["model_config"] != model_config:
+            return "conflict"
+    except (OSError, TypeError, ValueError):
+        return "conflict"
+    return "complete"
+
+
 def screening_status(
     protocol: PrimaryProtocol, jobs: list[ScreeningRun], output_root: Path
 ) -> dict[str, list[Path]]:
     """Classify completed, pending, and inconsistent run directories without writing files."""
     status: dict[str, list[Path]] = {"complete": [], "pending": [], "conflict": []}
     for job in jobs:
-        directory = output_root / job.relative_path
-        if not directory.exists():
-            status["pending"].append(job.relative_path)
-            continue
-        try:
-            config, _ = read_primary_validation(
-                directory, protocol, model=job.model, gap=job.gap, fitted_seed=job.seed
-            )
-            if config["model_config"] != job.model_config:
-                raise ValueError("The stored model configuration does not match the candidate.")
-        except (OSError, TypeError, ValueError):
-            status["conflict"].append(job.relative_path)
-        else:
-            status["complete"].append(job.relative_path)
+        state = validation_run_state(
+            output_root / job.relative_path,
+            protocol,
+            model=job.model,
+            gap=job.gap,
+            seed=job.seed,
+            model_config=job.model_config,
+        )
+        status[state].append(job.relative_path)
     return status
+
+
+def fit_primary_validation_run(
+    protocol: PrimaryProtocol,
+    inputs: ModelInputs,
+    *,
+    model: str,
+    gap: int,
+    seed: int,
+    model_config: dict[str, Any],
+    output_root: Path,
+    device: str,
+) -> None:
+    """Use the established tabular or sequence trainer to fit one validation run."""
+    arguments = {
+        "data_config_path": protocol.data_config,
+        "seed": seed,
+        "output_root": output_root,
+        "model_config": model_config,
+        "inputs": inputs,
+        "primary_protocol": protocol.fingerprint,
+    }
+    if model in BASELINE_MODELS:
+        run_baseline_validation(model, gap, **arguments)
+    else:
+        from retail_churn.training.recurrent_validation import run_recurrent_validation
+
+        run_recurrent_validation(
+            model, gap, device=device, sequence_training=protocol.sequence_training, **arguments
+        )
 
 
 def run_primary_screening(
@@ -108,29 +156,18 @@ def run_primary_screening(
 
     inputs = ModelInputs(protocol.data_config)
     protocol.check_split_sizes(inputs)
-    fingerprint = protocol.fingerprint
     for job in jobs:
         if job.relative_path not in pending:
             continue
         logger.info("Fitting %s", job.relative_path.as_posix())
-        arguments = {
-            "data_config_path": protocol.data_config,
-            "seed": job.seed,
-            "output_root": output_root / job.output_root,
-            "model_config": job.model_config,
-            "inputs": inputs,
-            "primary_protocol": fingerprint,
-        }
-        if job.model in BASELINE_MODELS:
-            run_baseline_validation(job.model, job.gap, **arguments)
-        else:
-            from retail_churn.training.recurrent_validation import run_recurrent_validation
-
-            run_recurrent_validation(
-                job.model,
-                job.gap,
-                device=device,
-                sequence_training=protocol.sequence_training,
-                **arguments,
-            )
+        fit_primary_validation_run(
+            protocol,
+            inputs,
+            model=job.model,
+            gap=job.gap,
+            seed=job.seed,
+            model_config=job.model_config,
+            output_root=output_root / job.output_root,
+            device=device,
+        )
     return len(pending)

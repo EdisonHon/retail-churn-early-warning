@@ -69,10 +69,25 @@ This results in 72 logical slots and 64 physical fitted models, including 40 new
 screening. Report Logistic Regression as deterministic when summarizing variation across
 seeds.
 
+Use the commands below to inspect, complete, and audit the additional validation fits.
+
+```powershell
+python scripts/fit_primary_validation.py plan
+python scripts/fit_primary_validation.py status
+python scripts/fit_primary_validation.py run
+python scripts/freeze_primary_validation.py
+```
+
+The fitting entry point verifies the first lock, resumes matching runs, and saves the new
+fits under `outputs/experiments/primary_60_day/final_validation/`. Use `--model` and `--gap`
+to run a subset. The screening winners remain in their original directories.
+
 For every physical fit, save the checkpoint selected by validation AP and the cutoff
-that maximizes validation F1. When several cutoffs tie, keep the highest one. The second
-lock maps all logical slots to their fitted checkpoints and validation thresholds. This
-stage produces a local frozen manifest with the following format.
+that maximizes validation F1. When several cutoffs tie, keep the highest one. The freeze
+command checks sample alignment, recomputes validation metrics and cutoffs, and replays
+each fitted checkpoint on the validation split. It then records the checkpoint checksums
+and cutoffs for all logical slots in `outputs/experiments/primary_60_day/frozen_validation_runs.json`.
+The frozen manifest has the following format.
 
 ```json
 {
