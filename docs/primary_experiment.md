@@ -132,8 +132,24 @@ file, confirms row order, customer and target keys, and labels against the prepa
 split, and recomputes every metric from the saved probabilities. It reads the completed
 artifacts without fitting models or running inference.
 
-The primary metric is test AP. Supporting metrics are ROC-AUC, Brier score, precision, recall, F1, and recall
-at the top 5% and 10% of each target week. Each weekly budget is rounded up, and SampleID
-breaks ties in probability. The main report will summarize AP by model and gap, variability
-across the three reporting seeds for stochastic fits, and the paired change from gap zero.
-Only aggregate tables and figures are intended for the public results.
+### Primary result tables and figure
+
+Generate the aggregates from the audited test artifacts.
+
+```powershell
+python scripts/summarize_primary_test.py --lock outputs/experiments/primary_60_day/frozen_validation_runs.json
+```
+
+The [AP table](../reports/tables/primary_test_average_precision.csv) ranks models by mean held-out
+AP within each gap. Equal means share a rank. Each change from gap zero pairs fits by model
+and fitted seed before taking the mean. The two baseline contrasts subtract the corresponding
+Logistic Regression and XGBoost mean AP at the same gap. The
+[AP figure](../reports/figures/primary_test_ap_by_gap.png) shows test AP and the paired changes
+from gap zero, expressed in percentage points.
+
+The [supporting metrics table](../reports/tables/primary_test_supporting_metrics.csv) contains
+ROC-AUC, Brier score, precision, recall, F1, and recall in the top 5% and 10% of each target
+week. Each weekly budget is rounded up, and SampleID breaks ties in probability. Both tables
+use the sample standard deviation across physical fits, with blank SD fields for the single
+deterministic Logistic Regression fit at each gap. The matched test cohort has 6,927 rows
+and 1,677 positive labels per gap. Public result files contain aggregate values.

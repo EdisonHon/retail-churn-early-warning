@@ -40,6 +40,9 @@ reports/figures/*
 reports/tables/*
 !reports/figures/.gitkeep
 !reports/tables/.gitkeep
+!reports/tables/primary_test_average_precision.csv
+!reports/tables/primary_test_supporting_metrics.csv
+!reports/figures/primary_test_ap_by_gap.png
 
 # OS files
 .DS_Store

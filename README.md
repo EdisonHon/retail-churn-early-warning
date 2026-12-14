@@ -27,8 +27,8 @@ label windows disjoint. Average precision is the primary model comparison metric
 ## Project Status
 
 Data preparation, temporal framing, both model input formats, and validation runs for all six
-models are implemented. The primary held-out test evaluation is complete, with aggregate
-reporting pending. The [experiment configuration](configs/experiment.yaml) and
+models are implemented. The primary held-out test and aggregate reporting are complete.
+The [experiment configuration](configs/experiment.yaml) and
 [proposal draft](reports/proposal/proposal_draft.md) describe the planned comparisons.
 
 ## Quick Start
@@ -148,6 +148,20 @@ See the [primary experiment protocol](docs/primary_experiment.md) for the approv
 split, candidate grid, seed schedule, validation locks, and held-out evaluation. Use
 `python scripts/screen_primary_models.py plan` or `python scripts/screen_primary_models.py status`
 to inspect the screening matrix and its progress.
+
+### Primary test results
+
+All four sequence models achieved higher mean test AP than both tabular baselines at all four
+warning gaps. Attention-LSTM ranked first at every gap. At 30 days it reached 0.4740 AP,
+0.0408 above Logistic Regression, the stronger tabular baseline at that gap. From 0 to 30
+days, LSTM gained 0.0018 AP and XGBoost lost 0.0362 AP.
+
+![Test average precision and paired changes by warning gap](reports/figures/primary_test_ap_by_gap.png)
+
+The [AP table](reports/tables/primary_test_average_precision.csv) contains all 24 model-gap means,
+seed standard deviations, ranks, and differences from the table baselines. The
+[supporting metrics](reports/tables/primary_test_supporting_metrics.csv) include Brier score
+and weekly alert recall. XGBoost had the highest mean Recall@10% at 0, 7, and 14 days.
 
 ## Repository Layout
 
