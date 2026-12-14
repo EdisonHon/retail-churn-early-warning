@@ -66,8 +66,7 @@ class PrimaryProtocol:
             "model_candidates": self.model_candidates,
             "sequence_training": self.sequence_training,
         }
-        canonical = json.dumps(data, sort_keys=True, separators=(",", ":"))
-        return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+        return _config_fingerprint(data)
 
     def screening_runs(self) -> list[ScreeningRun]:
         """List every candidate and gap in the approved expansion order."""
@@ -115,7 +114,9 @@ def load_primary_protocol(path: Path = DEFAULT_PROTOCOL) -> PrimaryProtocol:
 
     return PrimaryProtocol(
         data_config=data_config,
-        data_config_hash=hashlib.sha256(data_config.read_bytes()).hexdigest(),
+        data_config_hash=_config_fingerprint(
+            yaml.safe_load(data_config.read_text(encoding="utf-8"))
+        ),
         gaps=tuple(settings["warning_gap_days"]),
         screening_seed=settings["screening_seed"],
         seeds=tuple(settings["seeds"]),
@@ -123,3 +124,9 @@ def load_primary_protocol(path: Path = DEFAULT_PROTOCOL) -> PrimaryProtocol:
         model_candidates=model_candidates,
         sequence_training=sequence_training,
     )
+
+
+def _config_fingerprint(config: dict[str, Any]) -> str:
+    """Hash configuration values without depending on editor line endings."""
+    canonical = json.dumps(config, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()

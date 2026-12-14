@@ -142,6 +142,13 @@ Run directories under `outputs/experiments/sequence_validation/` store the setti
 history, best model weights, validation predictions, and metrics. Runs with an explicit
 epoch limit are stored under a separate `epoch_limit_<epochs>/` directory.
 
+## Primary Experiment
+
+See the [primary experiment protocol](docs/primary_experiment.md) for the approved offline
+split, candidate grid, seed schedule, validation locks, and held-out evaluation. Use
+`python scripts/screen_primary_models.py plan` or `python scripts/screen_primary_models.py status`
+to inspect the screening matrix and its progress.
+
 ## Repository Layout
 
 | Path | Purpose |

@@ -114,3 +114,109 @@ def test_primary_screening_resumes_and_refuses_conflicting_artifacts(synthetic_s
     with pytest.raises(ValueError, match="Conflicting screening artifacts"):
         run_primary_screening(protocol, [job], root, device="cpu")
     assert requested_splits == ["train", "validation"]
+
+
+def test_frozen_test_requires_complete_matching_choices_before_opening_test_rows(
+    synthetic_screening, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from retail_churn.evaluation import primary_test
+
+    protocol, root, job, requested_splits, synthetic_inputs = synthetic_screening
+    monkeypatch.setattr(primary_test, "ModelInputs", synthetic_inputs)
+    run_primary_screening(protocol, [job], root, device="cpu")
+
+    saved = root / job.relative_path
+    metrics = json.loads((saved / "validation_metrics.json").read_text(encoding="utf-8"))
+    entry = {
+        "model": job.model,
+        "warning_gap_days": job.gap,
+        "validation_run": job.relative_path.as_posix(),
+        "threshold": metrics["threshold"],
+        "checkpoint_sha256": primary_test.checkpoint_sha256(saved / "best_model.joblib"),
+    }
+    entries = [entry | {"seed": seed} for seed in protocol.seeds]
+    lock_file = root / "frozen_validation_runs.json"
+
+    def freeze(runs: list[dict]) -> None:
+        """Write a candidate lock manifest for the synthetic test suite."""
+        lock_file.write_text(
+            json.dumps({"primary_protocol": protocol.fingerprint, "runs": runs}), encoding="utf-8"
+        )
+
+    freeze(entries[:-1])
+    with pytest.raises(ValueError, match="every model, gap, and seed slot"):
+        primary_test.evaluate_frozen_primary(protocol, root, lock_file)
+    freeze([entries[0] | {"checkpoint_sha256": "changed"}, *entries[1:]])
+    with pytest.raises(ValueError, match="checksum"):
+        primary_test.evaluate_frozen_primary(protocol, root, lock_file)
+    freeze([entries[0] | {"threshold": 1 - entry["threshold"]}, *entries[1:]])
+    with pytest.raises(ValueError, match="cutoff"):
+        primary_test.evaluate_frozen_primary(protocol, root, lock_file)
+    assert requested_splits == ["train", "validation"]
+    assert not (root / "test").exists()
+
+    freeze(entries)
+    output = primary_test.evaluate_frozen_primary(protocol, root, lock_file, device="cpu")
+    assert requested_splits == ["train", "validation", "test"]
+    scores = pd.read_csv(output / "test_metrics.csv", float_precision="round_trip")
+    assert scores["seed"].tolist() == list(protocol.seeds)
+    assert scores["fitted_seed"].eq(protocol.screening_seed).all()
+    assert scores["threshold"].eq(metrics["threshold"]).all()
+    assert scores["prediction_file"].nunique() == 1
+    predictions = pd.read_parquet(output / scores["prediction_file"].iloc[0])
+    assert predictions["SampleID"].tolist() == list(range(16, 24))
+    assert predictions["Split"].eq("test").all()
+    assert scores["average_precision"].eq(1.0).all()
+
+
+@pytest.mark.parametrize(("module", "model"), [("xgboost", "xgboost"), ("torch", "gru")])
+def test_primary_checkpoint_supports_frozen_test_replay(
+    synthetic_screening, monkeypatch: pytest.MonkeyPatch, module: str, model: str
+) -> None:
+    pytest.importorskip(module)
+    from retail_churn.evaluation import primary_test
+
+    base, root, _, requested_splits, synthetic_inputs = synthetic_screening
+    monkeypatch.setattr(primary_test, "ModelInputs", synthetic_inputs)
+    original = load_primary_protocol()
+    protocol = replace(
+        base,
+        seeds=(base.screening_seed,),
+        model_candidates={model: original.model_candidates[model]},
+        sequence_training=original.sequence_training | {"max_epochs": 2},
+    )
+    job = protocol.screening_runs()[0]
+    assert run_primary_screening(protocol, [job], root, device="cpu") == 1
+    assert requested_splits == ["train", "validation"]
+    assert screening_status(protocol, [job], root)["complete"] == [job.relative_path]
+
+    directory = root / job.relative_path
+    metrics = json.loads((directory / "validation_metrics.json").read_text(encoding="utf-8"))
+    checkpoint = directory / primary_screening.checkpoint_name(model)
+    lock = root / "frozen_validation_runs.json"
+    lock.write_text(
+        json.dumps(
+            {
+                "primary_protocol": protocol.fingerprint,
+                "runs": [
+                    {
+                        "model": model,
+                        "warning_gap_days": job.gap,
+                        "seed": job.seed,
+                        "validation_run": job.relative_path.as_posix(),
+                        "threshold": metrics["threshold"],
+                        "checkpoint_sha256": primary_test.checkpoint_sha256(checkpoint),
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    output = primary_test.evaluate_frozen_primary(protocol, root, lock, device="cpu")
+    assert requested_splits == ["train", "validation", "test"]
+    score = pd.read_csv(output / "test_metrics.csv", float_precision="round_trip").iloc[0]
+    assert score["threshold"] == metrics["threshold"]
+    test_predictions = pd.read_parquet(output / score["prediction_file"])
+    assert test_predictions["SampleID"].tolist() == list(range(16, 24))
+    assert test_predictions["Probability"].between(0, 1).all()

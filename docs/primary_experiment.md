@@ -1,0 +1,101 @@
+# Primary Experiment Protocol
+
+The primary experiment uses the approved offline chronological split and the existing prepared
+dataset. There are 45 training weeks, 10 validation weeks, and 9 test weeks. Each warning
+gap uses 38,104 training rows, 6,135 validation rows, and 6,927 test rows. The four warning
+gaps are 0, 7, 14, and 30 days, with matched customer-target pairs and labels.
+
+## Fixed model search
+
+The [primary configuration](../configs/primary_experiment.yaml) defines the grid and seed
+schedule. The grid is expanded on top of the starting configurations under
+[configs/models](../configs/models/). The shared sequence training budget is in
+[experiment.yaml](../configs/experiment.yaml).
+
+| Model | Four candidates in tie-break order |
+|---|---|
+| Logistic Regression | `C` of 0.01, 0.1, 1, and 10, with L2 regularization, balanced class weights, and training-only scaling. |
+| XGBoost | Tree depth of 3 or 6, then minimum child weight of 5 or 1. Shallower trees and larger minimum child weights come first. Validation AP picks the best iteration, with a limit of 500 rounds and patience of 30. |
+| LSTM, GRU, CNN-LSTM, Attention-LSTM | Hidden size of 64 or 128, then learning rate of 0.001 or 0.0003. Each model uses batch size 256, dropout 0.2, AdamW, weight decay 0.0001, and unweighted binary cross-entropy with logits. Training runs for up to 40 epochs with patience of 6 on validation AP. |
+
+The convolution width, convolution channels, attention size, and recurrent depth are kept
+at their existing values. The primary sequence input is the standard weekly variant.
+
+## Screening and the first lock
+
+1. Fit each candidate independently in each of the four warning gaps, using only the
+   training split. Evaluate it on the matching validation split at seed `4776`.
+   This stage has `6 × 4 × 4 = 96` fits.
+2. For each model, average the candidate's validation AP across the four gaps, giving each
+   gap equal weight. Choose the candidate with the highest mean. In a tie, keep the earlier
+   candidate in the configured grid, which favors smaller models or stronger regularization
+   before the remaining fixed ordering.
+3. Record one selected configuration for each model. This is the first lock. Each gap
+   keeps its own fitted weights and validation threshold.
+
+The planning and status commands display runs without fitting models. The execution command
+is an explicit validation-only action for the approved screening stage.
+
+```powershell
+python scripts/screen_primary_models.py plan
+python scripts/screen_primary_models.py status
+python scripts/screen_primary_models.py run
+```
+
+Use `--model` and `--gap` to select subsets of validation fits. The runner checks the approved
+split sizes, and it skips complete runs with matching settings. It reports conflicting run
+directories for review and preserves their contents. Each completed run stores its full model
+settings, protocol fingerprint, fitted checkpoint, validation predictions, threshold, and
+metrics in `outputs/experiments/primary_60_day/screening/`. Sequence models also save the
+training history. A run is published only after its artifacts have been written.
+
+## Final validation fits and the second lock
+
+There are three reporting seeds, `4776`, `4777`, and `4778`. Reuse each winning screening fit
+for seed `4776` and fit the XGBoost and four sequence models for the other two seeds. Logistic
+Regression uses one deterministic fit per gap and reuses it in the other reporting slots.
+This results in 72 logical slots and 64 physical fitted models, including 40 new fits after
+screening. Report Logistic Regression as deterministic when summarizing variation across
+seeds.
+
+For every physical fit, save the checkpoint selected by validation AP and the cutoff
+that maximizes validation F1. When several cutoffs tie, keep the highest one. The second
+lock maps all logical slots to their fitted checkpoints and validation thresholds. This
+stage produces a local frozen manifest with the following format.
+
+```json
+{
+  "primary_protocol": "<protocol fingerprint>",
+  "runs": [
+    {
+      "model": "logistic_regression",
+      "warning_gap_days": 0,
+      "seed": 4776,
+      "validation_run": "screening/candidate_01/logistic_regression/gap_0d/seed_4776",
+      "threshold": 0.42,
+      "checkpoint_sha256": "<checksum of the saved checkpoint>"
+    }
+  ]
+}
+```
+
+The example shows one entry. The actual manifest must contain all 72 entries. The other
+Logistic Regression seed slots for a gap reference the same validation directory and cutoff.
+
+## Held-out test and reporting
+
+The test evaluator is a distinct command. It first verifies that every slot is present,
+that the configuration is shared across each model's gaps and seeds, and that the checkpoint
+checksums and saved validation cutoffs match the frozen manifest. It then selects the test
+rows and scores the fitted models with the frozen validation thresholds.
+
+```powershell
+python scripts/evaluate_primary_test.py --lock outputs/experiments/primary_60_day/frozen_validation_runs.json
+```
+
+Use the evaluator in the held-out stage after the second lock is complete. The primary metric
+is test AP. Supporting metrics are ROC-AUC, Brier score, precision, recall, F1, and recall
+at the top 5% and 10% of each target week. Each weekly budget is rounded up, and SampleID
+breaks ties in probability. The main report will summarize AP by model and gap, variability
+across the three reporting seeds for stochastic fits, and the paired change from gap zero.
+Only aggregate tables and figures are intended for the public results.
