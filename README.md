@@ -26,9 +26,10 @@ label windows disjoint. Average precision is the primary model comparison metric
 
 ## Project Status
 
-Data preparation, temporal framing, the chronological split, and both model input formats are
-implemented. Model training and evaluation are pending. The [experiment configuration](configs/experiment.yaml)
-and [proposal draft](reports/proposal/proposal_draft.md) describe the planned comparisons.
+Data preparation, temporal framing, both model input formats, and validation runs for the two
+tabular baselines are implemented. The neural models and the primary comparison are pending.
+The [experiment configuration](configs/experiment.yaml) and
+[proposal draft](reports/proposal/proposal_draft.md) describe the planned comparisons.
 
 ## Quick Start
 
@@ -42,11 +43,12 @@ python -m pip install -e ".[dev]"
 python -m pytest
 ```
 
-The data pipeline and current tests use the base Python dependencies. The planned model
-dependencies are available through `python -m pip install -e ".[dev,models]"` and a separate
-PyTorch install. [requirements-torch.txt](requirements-torch.txt) pins the Windows CUDA 12.8
-wheel previously verified on an RTX 4080 SUPER. The validated local stack used Python 3.14.6
-and PyTorch 2.11.0+cu128.
+The data pipeline, Logistic Regression, and shared metrics use the base Python dependencies.
+Install the models extra with `python -m pip install -e ".[dev,models]"` to run XGBoost and its
+tests. PyTorch is installed separately for the planned neural models.
+[requirements-torch.txt](requirements-torch.txt) pins the Windows CUDA 12.8 wheel previously
+verified on an RTX 4080 SUPER. The validated local stack used Python 3.14.6 and
+PyTorch 2.11.0+cu128.
 
 ## Reproduce the Model Inputs
 
@@ -95,12 +97,32 @@ The arrays retain purge rows so that `SampleID` remains the row index for every 
 Use only the feature columns or tensors as model inputs. The 13 weekly bins include weeks
 without purchases. The first bin spans six days, and the remaining bins span seven days each.
 
+## Run the Tabular Baselines
+
+Use the same prepared inputs for both commands. Each command fits one model for one warning gap
+and evaluates the validation split. The seed defaults to `4776`.
+
+```powershell
+python scripts/train_baseline.py --model logistic_regression --warning-gap-days 0
+python scripts/train_baseline.py --model xgboost --warning-gap-days 0
+```
+
+Logistic Regression standardizes the RFM and trend features using training rows and uses the
+original balanced class weights. XGBoost uses the raw tabular features and retains the boosting
+iteration with the highest validation average precision. Both models select the probability
+cutoff by validation F1, with the higher cutoff preferred on ties. Recall at 5% and 10% assigns
+each target week its own alert budget.
+
+Each run directory under `outputs/experiments/baseline_validation/` records the model settings,
+validation predictions, threshold, and metrics. A completed model/gap/seed directory is
+preserved when the same command is repeated.
+
 ## Repository Layout
 
 | Path | Purpose |
 |---|---|
 | [`src/retail_churn/`](src/retail_churn/) | Reusable data preparation, temporal splits, and feature construction, with packages for models, training, and evaluation. |
-| [`scripts/`](scripts/) | Command-line entry points for the data pipeline. |
+| [`scripts/`](scripts/) | Command-line entry points for data preparation and baseline validation. |
 | [`configs/`](configs/) | Data paths, experiment settings, and per-model starting configurations. |
 | [`tests/`](tests/) | Automated checks for data preparation, date boundaries, and input alignment. |
 | [`docs/`](docs/) | Methods and audit notes, including the [raw workbook audit](docs/raw_workbook_audit.md) and [literature review](docs/literature_review.md). |
