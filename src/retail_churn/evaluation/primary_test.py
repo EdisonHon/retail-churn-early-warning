@@ -51,7 +51,11 @@ def read_frozen_runs(
     if not isinstance(lock, dict):
         raise TypeError("The frozen validation manifest must be a JSON object.")
     entries = lock.get("runs")
-    if lock.get("primary_protocol") != protocol.fingerprint or not isinstance(entries, list):
+    if (
+        lock.get("primary_protocol") != protocol.fingerprint
+        or lock.get("weekly_variant", "standard") != protocol.weekly_variant
+        or not isinstance(entries, list)
+    ):
         raise ValueError("The frozen validation manifest must match the primary protocol.")
 
     expected = {
@@ -130,7 +134,7 @@ def evaluate_frozen_primary(
     # 1. Resolve the complete frozen manifest before the input loader can select test rows.
     lock_checksum = checkpoint_sha256(lock_file)
     runs = read_frozen_runs(protocol, output_root, lock_file)
-    inputs = ModelInputs(protocol.data_config)
+    inputs = ModelInputs(protocol.data_config, weekly_variant=protocol.weekly_variant)
     protocol.check_split_sizes(inputs)
     test_batches = {gap: inputs.select("test", gap) for gap in protocol.gaps}
 
@@ -171,6 +175,7 @@ def evaluate_frozen_primary(
             "primary_protocol": protocol.fingerprint,
             "frozen_validation_sha256": lock_checksum,
             "sequence_device": device,
+            "weekly_variant": protocol.weekly_variant,
             "result_slots": len(rows),
             "physical_prediction_files": len(evaluated),
             "test_rows_per_gap": protocol.splits["test"]["rows"],

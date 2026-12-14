@@ -92,7 +92,7 @@ def run_final_validation(
     if not pending:
         return 0
 
-    inputs = ModelInputs(protocol.data_config)
+    inputs = ModelInputs(protocol.data_config, weekly_variant=protocol.weekly_variant)
     protocol.check_split_sizes(inputs)
     for job in jobs:
         if job.relative_path not in pending:

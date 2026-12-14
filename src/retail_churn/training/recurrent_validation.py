@@ -103,6 +103,7 @@ def run_recurrent_validation(
         "loss": "BCEWithLogitsLoss",
         "feature_names": list(FEATURE_NAMES),
         "weekly_input_shape": list(training.weekly.shape[1:]),
+        "weekly_variant": inputs.weekly_variant,
         "training_rows": len(training.labels),
         "validation_rows": len(validation.labels),
         "epochs_completed": len(fit.history),

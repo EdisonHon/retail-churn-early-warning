@@ -51,8 +51,8 @@ def synthetic_screening(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     class SyntheticInputs:
         """Provide deterministic inputs and record which partitions were requested."""
 
-        def __init__(self, _path: Path) -> None:
-            pass
+        def __init__(self, _path: Path, *, weekly_variant: str = "standard") -> None:
+            self.weekly_variant = weekly_variant
 
         def split_counts(self) -> pd.DataFrame:
             """Return the synthetic row counts in the usual format."""
@@ -79,9 +79,8 @@ def synthetic_screening(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
                 }
             )
             tabular = pd.DataFrame({"recency_days": np.arange(8)}, index=ids)
-            return ModelInputBatch(
-                metadata, tabular, np.zeros((8, 13, 8), dtype=np.float32), labels
-            )
+            weekly = np.full((8, 13, 8), self.weekly_variant == "no_clipping", dtype=np.float32)
+            return ModelInputBatch(metadata, tabular, weekly, labels)
 
     monkeypatch.setattr(primary_screening, "ModelInputs", SyntheticInputs)
     checkpoint_root = tmp_path / "primary"
@@ -330,3 +329,67 @@ def test_primary_test_audit_rejects_changed_cutoffs_metrics_and_sample_order(
     pd.read_parquet(predictions_path).iloc[::-1].to_parquet(predictions_path, index=False)
     with pytest.raises(AssertionError, match="test samples"):
         primary_test_audit.audit_primary_test(protocol, root, lock)
+
+
+def test_no_clipping_uses_its_own_inputs_at_fit_freeze_and_test(
+    synthetic_screening, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pytest.importorskip("torch")
+    from retail_churn.evaluation import primary_test, primary_test_audit
+    from retail_churn.training import no_clipping, primary_final_validation, primary_validation_lock
+
+    base, root, _, _, synthetic_inputs = synthetic_screening
+    primary = replace(
+        base,
+        seeds=(base.screening_seed,),
+        model_candidates={"gru": load_primary_protocol().model_candidates["gru"]},
+        sequence_training=base.sequence_training | {"max_epochs": 2},
+    )
+    winner = primary.model_candidates["gru"][0]
+    selection = {
+        "primary_protocol": primary.fingerprint,
+        "models": {"gru": {"model_config": winner}},
+    }
+    variant = no_clipping.no_clipping_protocol(primary, selection)
+    jobs = no_clipping.no_clipping_runs(variant)
+    assert len(jobs) == 1 and jobs[0].seed == primary.screening_seed
+    assert variant.fingerprint != primary.fingerprint
+
+    class TrackedInputs(synthetic_inputs):
+        """Record the weekly array used by every split request."""
+
+        def select(self, split: str, gap: int) -> ModelInputBatch:
+            calls.append((self.weekly_variant, split))
+            return super().select(split, gap)
+
+    calls = []
+    for module in (
+        no_clipping,
+        primary_final_validation,
+        primary_validation_lock,
+        primary_test,
+        primary_test_audit,
+    ):
+        monkeypatch.setattr(module, "ModelInputs", TrackedInputs)
+    no_clipping.check_no_clipping_inputs(variant)
+    calls.clear()
+
+    with pytest.raises(ValueError, match="1 pending"):
+        no_clipping.freeze_no_clipping_validation(variant, root, device="cpu")
+    assert calls == []
+    assert primary_final_validation.run_final_validation(variant, jobs, root, device="cpu") == 1
+    assert calls == [("no_clipping", "train"), ("no_clipping", "validation")]
+    config = json.loads(
+        (root / jobs[0].relative_path / "run_config.json").read_text(encoding="utf-8")
+    )
+    assert config["weekly_variant"] == "no_clipping" and config["model_config"] == winner
+
+    lock_file = no_clipping.freeze_no_clipping_validation(variant, root, device="cpu")
+    frozen = json.loads(lock_file.read_text(encoding="utf-8"))
+    assert frozen["weekly_variant"] == "no_clipping" and len(frozen["runs"]) == 1
+    assert calls[-1] == ("no_clipping", "validation")
+    output = primary_test.evaluate_frozen_primary(variant, root, lock_file, device="cpu")
+    assert calls[-1] == ("no_clipping", "test")
+    receipt = json.loads((output / "test_run.json").read_text(encoding="utf-8"))
+    assert receipt["weekly_variant"] == "no_clipping"
+    assert primary_test_audit.audit_primary_test(variant, root, lock_file).slots == 1

@@ -47,6 +47,7 @@ class ModelInputs:
         if weekly_variant not in WEEKLY_VARIANTS:
             raise ValueError(f"Unknown weekly input variant: {weekly_variant!r}.")
 
+        self.weekly_variant = weekly_variant
         config_path = config_path or PROJECT_ROOT / "configs/data.yaml"
         config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
         paths = config["paths"]

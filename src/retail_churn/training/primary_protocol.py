@@ -53,6 +53,7 @@ class PrimaryProtocol:
     splits: dict[str, dict[str, int]]
     model_candidates: dict[str, list[dict[str, Any]]]
     sequence_training: dict[str, Any]
+    weekly_variant: str = "standard"
 
     @property
     def fingerprint(self) -> str:
@@ -66,6 +67,9 @@ class PrimaryProtocol:
             "model_candidates": self.model_candidates,
             "sequence_training": self.sequence_training,
         }
+        # Keep the standard fingerprint compatible with the frozen primary artifacts.
+        if self.weekly_variant != "standard":
+            data["weekly_variant"] = self.weekly_variant
         return _config_fingerprint(data)
 
     def screening_runs(self) -> list[ScreeningRun]:

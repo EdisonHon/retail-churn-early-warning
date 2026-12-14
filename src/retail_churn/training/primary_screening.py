@@ -46,6 +46,8 @@ def read_primary_validation(
     }
     if any(config.get(key) != value for key, value in expected.items()):
         raise ValueError(f"Run metadata does not match the primary protocol at {directory}.")
+    if config.get("weekly_variant", "standard") != protocol.weekly_variant:
+        raise ValueError(f"Weekly input variant does not match the experiment at {directory}.")
     if config.get("model_config") not in protocol.model_candidates[model]:
         raise ValueError(f"Model configuration is outside the approved grid at {directory}.")
     if model not in BASELINE_MODELS:

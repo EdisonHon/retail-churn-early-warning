@@ -42,6 +42,7 @@ reports/tables/*
 !reports/tables/.gitkeep
 !reports/tables/primary_test_average_precision.csv
 !reports/tables/primary_test_supporting_metrics.csv
+!reports/tables/no_clipping_test_comparison.csv
 !reports/figures/primary_test_ap_by_gap.png
 
 # OS files

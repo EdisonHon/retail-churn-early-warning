@@ -47,7 +47,9 @@ def audit_primary_test(
         "physical_prediction_files": len(expected_files),
         "test_rows_per_gap": protocol.splits["test"]["rows"],
     }
-    if any(receipt.get(key) != value for key, value in expected_receipt.items()):
+    if receipt.get("weekly_variant", "standard") != protocol.weekly_variant or any(
+        receipt.get(key) != value for key, value in expected_receipt.items()
+    ):
         raise ValueError("The test run receipt does not match the frozen protocol and manifest.")
 
     scores = pd.read_csv(directory / "test_metrics.csv", float_precision="round_trip").set_index(
@@ -63,7 +65,7 @@ def audit_primary_test(
         raise ValueError("The saved test prediction files do not match the frozen fits.")
 
     # 2. Reconstruct the ordered test metadata and check the matched cohort across gaps.
-    inputs = ModelInputs(protocol.data_config)
+    inputs = ModelInputs(protocol.data_config, weekly_variant=protocol.weekly_variant)
     protocol.check_split_sizes(inputs)
     metadata_columns = list(PREDICTION_COLUMNS[:-1])
     metadata = {gap: inputs.select("test", gap).metadata[metadata_columns] for gap in protocol.gaps}

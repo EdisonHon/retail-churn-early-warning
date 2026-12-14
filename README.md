@@ -163,6 +163,13 @@ seed standard deviations, ranks, and differences from the table baselines. The
 [supporting metrics](reports/tables/primary_test_supporting_metrics.csv) include Brier score
 and weekly alert recall. XGBoost had the highest mean Recall@10% at 0, 7, and 14 days.
 
+### No-clipping sensitivity
+
+Removing the weekly feature caps preserved all six AP ranks at every warning gap. The
+mean paired changes for the four sequence models ranged from −0.000150 to +0.000143 AP.
+See the [sensitivity notes](docs/no_clipping_sensitivity.md) and the
+[paired comparison table](reports/tables/no_clipping_test_comparison.csv).
+
 ## Repository Layout
 
 | Path | Purpose |
