@@ -17,7 +17,7 @@ from retail_churn.evaluation.metrics import (
     select_validation_threshold,
 )
 from retail_churn.features.weekly import FEATURE_NAMES
-from retail_churn.models.recurrent import RECURRENT_ENCODERS, RecurrentClassifier
+from retail_churn.models.sequence_models import SEQUENCE_MODELS, build_sequence_model
 from retail_churn.training.sequence import SequenceTrainingSettings, fit_sequence_model
 from retail_churn.training.validation_artifacts import (
     stage_validation_run,
@@ -39,8 +39,8 @@ def run_recurrent_validation(
     output_root: Path = DEFAULT_OUTPUT_ROOT,
 ) -> Path:
     """Fit one recurrent model and save the selected weights and validation artifacts."""
-    if model_name not in RECURRENT_ENCODERS:
-        raise ValueError(f"Unknown recurrent encoder: {model_name!r}.")
+    if model_name not in SEQUENCE_MODELS:
+        raise ValueError(f"Unknown sequence model: {model_name!r}.")
 
     config_root = PROJECT_ROOT / "configs"
     data_config_path = data_config_path or config_root / "data.yaml"
@@ -73,12 +73,8 @@ def run_recurrent_validation(
     training = inputs.select("train", warning_gap_days)
     validation = inputs.select("validation", warning_gap_days)
     torch.manual_seed(seed)
-    model = RecurrentClassifier(
-        model_name,
-        input_size=training.weekly.shape[-1],
-        hidden_size=model_config["hidden_size"],
-        num_layers=model_config["num_layers"],
-        dropout=model_config["dropout"],
+    model = build_sequence_model(
+        model_name, input_size=training.weekly.shape[-1], config=model_config
     )
 
     # 2. Restore the best validation checkpoint before scoring and choosing the cutoff.

@@ -26,10 +26,10 @@ label windows disjoint. Average precision is the primary model comparison metric
 
 ## Project Status
 
-Data preparation, temporal framing, both model input formats, and validation runs for the two
-tabular baselines and the LSTM and GRU models are implemented. CNN-LSTM, Attention-LSTM, and
-the primary comparison are pending. The [experiment configuration](configs/experiment.yaml)
-and [proposal draft](reports/proposal/proposal_draft.md) describe the planned comparisons.
+Data preparation, temporal framing, both model input formats, and validation runs for all six
+models are implemented. The primary comparison is pending. The
+[experiment configuration](configs/experiment.yaml) and
+[proposal draft](reports/proposal/proposal_draft.md) describe the planned comparisons.
 
 ## Quick Start
 
@@ -116,7 +116,7 @@ Each run directory under `outputs/experiments/baseline_validation/` records the 
 validation predictions, threshold, and metrics. A completed model/gap/seed directory is
 preserved when the same command is repeated.
 
-## Run LSTM and GRU
+## Run the Sequence Models
 
 Use the prepared weekly inputs and train a single gap at a time. These commands verify the
 end-to-end workflow with a two-epoch budget on CUDA. Use `--device cpu` for a CPU run.
@@ -124,12 +124,19 @@ end-to-end workflow with a two-epoch budget on CUDA. Use `--device cpu` for a CP
 ```powershell
 python scripts/train_sequence.py --model lstm --warning-gap-days 0 --device cuda --max-epochs 2
 python scripts/train_sequence.py --model gru --warning-gap-days 0 --device cuda --max-epochs 2
+python scripts/train_sequence.py --model cnn_lstm --warning-gap-days 0 --device cuda --max-epochs 2
+python scripts/train_sequence.py --model attention_lstm --warning-gap-days 0 --device cuda --max-epochs 2
 ```
 
-LSTM and GRU read all 13 time steps and classify the final hidden state. The trainer uses
-AdamW and unweighted binary cross-entropy with logits. By default, it trains with a maximum
-of 40 epochs and stops after six epochs without an improvement in validation average
-precision. The validation predictions and F1 cutoff come from the restored best checkpoint.
+LSTM and GRU classify the final hidden state. CNN-LSTM applies a width-three convolution
+across adjacent weeks before the LSTM and keeps all 13 time steps. Attention-LSTM computes
+additive attention over the 13 LSTM hidden states and classifies their weighted sum.
+`AttentionLSTMClassifier.forward_with_attention` returns one weight per week for each sample.
+
+All four models use AdamW and unweighted binary cross-entropy with logits. The default
+budget is 40 epochs, with early stopping after six epochs without an improvement in
+validation average precision. The validation predictions and F1 cutoff come from the
+restored best checkpoint.
 
 Run directories under `outputs/experiments/sequence_validation/` store the settings, epoch
 history, best model weights, validation predictions, and metrics. Runs with an explicit

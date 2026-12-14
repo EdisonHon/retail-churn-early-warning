@@ -5,14 +5,14 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from retail_churn.models.recurrent import RECURRENT_ENCODERS
+from retail_churn.models.sequence_models import SEQUENCE_MODELS
 from retail_churn.training.recurrent_validation import run_recurrent_validation
 
 
 def main() -> None:
     """Read the model, warning gap, and optional smoke-run settings."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--model", choices=RECURRENT_ENCODERS, required=True)
+    parser.add_argument("--model", choices=SEQUENCE_MODELS, required=True)
     parser.add_argument("--warning-gap-days", type=int, required=True)
     parser.add_argument("--seed", type=int, help="Override the seed in configs/experiment.yaml.")
     parser.add_argument("--data-config", type=Path, help="Path to the data configuration.")
