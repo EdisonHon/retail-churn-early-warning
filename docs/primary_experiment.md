@@ -49,6 +49,17 @@ settings, protocol fingerprint, fitted checkpoint, validation predictions, thres
 metrics in `outputs/experiments/primary_60_day/screening/`. Sequence models also save the
 training history. A run is published only after its artifacts have been written.
 
+After all 96 runs are complete, generate the first lock.
+
+```powershell
+python scripts/lock_primary_configs.py
+```
+
+The command writes [configs/primary_selected.yaml](../configs/primary_selected.yaml)
+with the selected configuration and
+its full-precision validation AP for each gap. An existing lock is preserved if the
+computed choices differ.
+
 ## Final validation fits and the second lock
 
 There are three reporting seeds, `4776`, `4777`, and `4778`. Reuse each winning screening fit

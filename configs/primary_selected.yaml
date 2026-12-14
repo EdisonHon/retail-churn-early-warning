@@ -1,0 +1,103 @@
+# Configuration lock from complete validation screening.
+primary_protocol: e2757cd8fa6ea222bca8bb4cb81084a03496c658a16b3b0f287dbabf3b1d9ca3
+selection_metric: mean_validation_average_precision
+screening_seed: 4776
+warning_gap_days:
+- 0
+- 7
+- 14
+- 30
+models:
+  logistic_regression:
+    candidate: 1
+    mean_validation_average_precision: 0.47385377129725464
+    validation_average_precision_by_gap:
+      0: 0.4789183749530299
+      7: 0.47391836723752356
+      14: 0.46714860277171166
+      30: 0.47542974022675344
+    model_config:
+      name: logistic_regression
+      C: 0.01
+      max_iter: 2000
+      class_weight: balanced
+  xgboost:
+    candidate: 1
+    mean_validation_average_precision: 0.45723965901311264
+    validation_average_precision_by_gap:
+      0: 0.46745479543137025
+      7: 0.46911244125070684
+      14: 0.45625329244379004
+      30: 0.4361381069265835
+    model_config:
+      name: xgboost
+      n_estimators: 500
+      early_stopping_rounds: 30
+      max_depth: 3
+      min_child_weight: 5
+      learning_rate: 0.05
+      subsample: 0.8
+      colsample_bytree: 0.8
+  lstm:
+    candidate: 3
+    mean_validation_average_precision: 0.4643951429785932
+    validation_average_precision_by_gap:
+      0: 0.4651272187537974
+      7: 0.46369484928050375
+      14: 0.4682891186174876
+      30: 0.460469385262584
+    model_config:
+      name: lstm
+      hidden_size: 128
+      num_layers: 1
+      dropout: 0.2
+      batch_size: 256
+      learning_rate: 0.001
+  gru:
+    candidate: 3
+    mean_validation_average_precision: 0.47030958280784024
+    validation_average_precision_by_gap:
+      0: 0.46175245827383754
+      7: 0.47185467786996116
+      14: 0.4751518730164406
+      30: 0.4724793220711217
+    model_config:
+      name: gru
+      hidden_size: 128
+      num_layers: 1
+      dropout: 0.2
+      batch_size: 256
+      learning_rate: 0.001
+  cnn_lstm:
+    candidate: 2
+    mean_validation_average_precision: 0.46558914113385064
+    validation_average_precision_by_gap:
+      0: 0.4648671771312002
+      7: 0.46804352866347654
+      14: 0.47093017184303576
+      30: 0.4585156868976901
+    model_config:
+      name: cnn_lstm
+      conv_channels: 64
+      kernel_size: 3
+      hidden_size: 64
+      num_layers: 1
+      dropout: 0.2
+      batch_size: 256
+      learning_rate: 0.0003
+  attention_lstm:
+    candidate: 2
+    mean_validation_average_precision: 0.46485673821512985
+    validation_average_precision_by_gap:
+      0: 0.4706352505096889
+      7: 0.47262654155174694
+      14: 0.4703985108210445
+      30: 0.44576664997803905
+    model_config:
+      name: attention_lstm
+      hidden_size: 64
+      num_layers: 1
+      attention_size: 64
+      dropout: 0.2
+      batch_size: 256
+      learning_rate: 0.0003
