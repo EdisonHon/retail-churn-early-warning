@@ -117,10 +117,22 @@ rows and scores the fitted models with the frozen validation thresholds.
 
 ```powershell
 python scripts/evaluate_primary_test.py --lock outputs/experiments/primary_60_day/frozen_validation_runs.json
+python scripts/check_primary_test.py --lock outputs/experiments/primary_60_day/frozen_validation_runs.json
 ```
 
-Use the evaluator in the held-out stage after the second lock is complete. The primary metric
-is test AP. Supporting metrics are ROC-AUC, Brier score, precision, recall, F1, and recall
+Use the evaluator in the held-out stage after the second lock is complete. Local test
+outputs are written under `outputs/experiments/primary_60_day/test/`. The run receipt
+`test_run.json` records the protocol and the input manifest SHA-256. The file
+`test_metrics.csv` has one row per model, gap, and reporting seed. Each row points to the
+corresponding `test_predictions.parquet` file. The eight deterministic Logistic Regression
+aliases reuse their four physical prediction files.
+
+The check command verifies that each metric row uses its frozen threshold and prediction
+file, confirms row order, customer and target keys, and labels against the prepared test
+split, and recomputes every metric from the saved probabilities. It reads the completed
+artifacts without fitting models or running inference.
+
+The primary metric is test AP. Supporting metrics are ROC-AUC, Brier score, precision, recall, F1, and recall
 at the top 5% and 10% of each target week. Each weekly budget is rounded up, and SampleID
 breaks ties in probability. The main report will summarize AP by model and gap, variability
 across the three reporting seeds for stochastic fits, and the paired change from gap zero.

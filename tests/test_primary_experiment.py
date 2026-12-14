@@ -286,3 +286,47 @@ def test_freeze_waits_for_all_additional_validation_fits(synthetic_screening) ->
         freeze_primary_validation(protocol, selection, root, device="cpu")
     assert requested_splits == []
     assert not root.exists()
+
+
+def test_primary_test_audit_rejects_changed_cutoffs_metrics_and_sample_order(
+    synthetic_screening, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from retail_churn.evaluation import primary_test, primary_test_audit
+    from retail_churn.training import primary_validation_lock
+
+    protocol, root, job, _, synthetic_inputs = synthetic_screening
+    for module in (primary_test, primary_test_audit, primary_validation_lock):
+        monkeypatch.setattr(module, "ModelInputs", synthetic_inputs)
+
+    run_primary_screening(protocol, [job], root, device="cpu")
+    selection = {
+        "models": {job.model: {"candidate": job.candidate, "model_config": job.model_config}}
+    }
+    lock = primary_validation_lock.freeze_primary_validation(
+        protocol, selection, root, device="cpu"
+    )
+    output = primary_test.evaluate_frozen_primary(protocol, root, lock, device="cpu")
+    report = primary_test_audit.audit_primary_test(protocol, root, lock)
+    assert report.slots == 3 and report.prediction_files == 1
+    assert report.stored_prediction_rows == 8 and report.logical_prediction_rows == 24
+
+    scores_path = output / "test_metrics.csv"
+    unchanged = scores_path.read_bytes()
+    scores = pd.read_csv(scores_path, float_precision="round_trip")
+    altered = scores.copy()
+    altered.loc[1, "threshold"] = 0.0 if scores.loc[1, "threshold"] != 0.0 else 1.0
+    altered.to_csv(scores_path, index=False)
+    with pytest.raises(ValueError, match="validation cutoff"):
+        primary_test_audit.audit_primary_test(protocol, root, lock)
+
+    altered = scores.copy()
+    altered.loc[0, "average_precision"] = 0.0
+    altered.to_csv(scores_path, index=False)
+    with pytest.raises(ValueError, match="metric average_precision"):
+        primary_test_audit.audit_primary_test(protocol, root, lock)
+
+    scores_path.write_bytes(unchanged)
+    predictions_path = output / scores.loc[0, "prediction_file"]
+    pd.read_parquet(predictions_path).iloc[::-1].to_parquet(predictions_path, index=False)
+    with pytest.raises(AssertionError, match="test samples"):
+        primary_test_audit.audit_primary_test(protocol, root, lock)

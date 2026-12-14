@@ -32,6 +32,16 @@ class FrozenRun:
     threshold: float
     checkpoint: Path
 
+    @property
+    def test_prediction_path(self) -> Path:
+        """Return the shared result file for this physical fit."""
+        return (
+            Path(self.model)
+            / f"gap_{self.gap}d"
+            / f"seed_{self.fitted_seed}"
+            / "test_predictions.parquet"
+        )
+
 
 def read_frozen_runs(
     protocol: PrimaryProtocol, output_root: Path, lock_file: Path
@@ -118,6 +128,7 @@ def evaluate_frozen_primary(
         raise FileExistsError(f"A primary test evaluation already exists at {destination}.")
 
     # 1. Resolve the complete frozen manifest before the input loader can select test rows.
+    lock_checksum = checkpoint_sha256(lock_file)
     runs = read_frozen_runs(protocol, output_root, lock_file)
     inputs = ModelInputs(protocol.data_config)
     protocol.check_split_sizes(inputs)
@@ -135,12 +146,7 @@ def evaluate_frozen_primary(
                 )
                 predictions = make_predictions(batch.metadata, probabilities)
                 metrics = evaluate_predictions(predictions, run.threshold)
-                relative = (
-                    Path(run.model)
-                    / f"gap_{run.gap}d"
-                    / f"seed_{run.fitted_seed}"
-                    / "test_predictions.parquet"
-                )
+                relative = run.test_prediction_path
                 path = staging / relative
                 path.parent.mkdir(parents=True, exist_ok=True)
                 predictions.to_parquet(path, index=False)
@@ -158,5 +164,18 @@ def evaluate_frozen_primary(
                     **metrics,
                 }
             )
+        if checkpoint_sha256(lock_file) != lock_checksum:
+            raise ValueError("The frozen validation manifest changed during test evaluation.")
         pd.DataFrame(rows).to_csv(staging / "test_metrics.csv", index=False)
+        receipt = {
+            "primary_protocol": protocol.fingerprint,
+            "frozen_validation_sha256": lock_checksum,
+            "sequence_device": device,
+            "result_slots": len(rows),
+            "physical_prediction_files": len(evaluated),
+            "test_rows_per_gap": protocol.splits["test"]["rows"],
+        }
+        (staging / "test_run.json").write_text(
+            json.dumps(receipt, indent=2, allow_nan=False) + "\n", encoding="utf-8"
+        )
     return destination

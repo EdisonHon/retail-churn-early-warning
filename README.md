@@ -27,8 +27,8 @@ label windows disjoint. Average precision is the primary model comparison metric
 ## Project Status
 
 Data preparation, temporal framing, both model input formats, and validation runs for all six
-models are implemented. The primary comparison is pending. The
-[experiment configuration](configs/experiment.yaml) and
+models are implemented. The primary held-out test evaluation is complete, with aggregate
+reporting pending. The [experiment configuration](configs/experiment.yaml) and
 [proposal draft](reports/proposal/proposal_draft.md) describe the planned comparisons.
 
 ## Quick Start
