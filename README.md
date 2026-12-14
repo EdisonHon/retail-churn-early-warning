@@ -27,9 +27,9 @@ label windows disjoint. Average precision is the primary model comparison metric
 ## Project Status
 
 Data preparation, temporal framing, both model input formats, and validation runs for the two
-tabular baselines are implemented. The neural models and the primary comparison are pending.
-The [experiment configuration](configs/experiment.yaml) and
-[proposal draft](reports/proposal/proposal_draft.md) describe the planned comparisons.
+tabular baselines and the LSTM and GRU models are implemented. CNN-LSTM, Attention-LSTM, and
+the primary comparison are pending. The [experiment configuration](configs/experiment.yaml)
+and [proposal draft](reports/proposal/proposal_draft.md) describe the planned comparisons.
 
 ## Quick Start
 
@@ -45,10 +45,9 @@ python -m pytest
 
 The data pipeline, Logistic Regression, and shared metrics use the base Python dependencies.
 Install the models extra with `python -m pip install -e ".[dev,models]"` to run XGBoost and its
-tests. PyTorch is installed separately for the planned neural models.
-[requirements-torch.txt](requirements-torch.txt) pins the Windows CUDA 12.8 wheel previously
-verified on an RTX 4080 SUPER. The validated local stack used Python 3.14.6 and
-PyTorch 2.11.0+cu128.
+tests. Install PyTorch separately to run the sequence models and their tests.
+[requirements-torch.txt](requirements-torch.txt) pins the Windows CUDA 12.8 wheel verified on
+an RTX 4080 SUPER. The validated local stack used Python 3.14.6 and PyTorch 2.11.0+cu128.
 
 ## Reproduce the Model Inputs
 
@@ -117,12 +116,31 @@ Each run directory under `outputs/experiments/baseline_validation/` records the 
 validation predictions, threshold, and metrics. A completed model/gap/seed directory is
 preserved when the same command is repeated.
 
+## Run LSTM and GRU
+
+Use the prepared weekly inputs and train a single gap at a time. These commands verify the
+end-to-end workflow with a two-epoch budget on CUDA. Use `--device cpu` for a CPU run.
+
+```powershell
+python scripts/train_sequence.py --model lstm --warning-gap-days 0 --device cuda --max-epochs 2
+python scripts/train_sequence.py --model gru --warning-gap-days 0 --device cuda --max-epochs 2
+```
+
+LSTM and GRU read all 13 time steps and classify the final hidden state. The trainer uses
+AdamW and unweighted binary cross-entropy with logits. By default, it trains with a maximum
+of 40 epochs and stops after six epochs without an improvement in validation average
+precision. The validation predictions and F1 cutoff come from the restored best checkpoint.
+
+Run directories under `outputs/experiments/sequence_validation/` store the settings, epoch
+history, best model weights, validation predictions, and metrics. Runs with an explicit
+epoch limit are stored under a separate `epoch_limit_<epochs>/` directory.
+
 ## Repository Layout
 
 | Path | Purpose |
 |---|---|
 | [`src/retail_churn/`](src/retail_churn/) | Reusable data preparation, temporal splits, and feature construction, with packages for models, training, and evaluation. |
-| [`scripts/`](scripts/) | Command-line entry points for data preparation and baseline validation. |
+| [`scripts/`](scripts/) | Command-line entry points for data preparation and model validation. |
 | [`configs/`](configs/) | Data paths, experiment settings, and per-model starting configurations. |
 | [`tests/`](tests/) | Automated checks for data preparation, date boundaries, and input alignment. |
 | [`docs/`](docs/) | Methods and audit notes, including the [raw workbook audit](docs/raw_workbook_audit.md) and [literature review](docs/literature_review.md). |

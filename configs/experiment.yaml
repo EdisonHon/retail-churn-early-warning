@@ -11,6 +11,11 @@ metrics:
   - recall_at_10_percent
   - brier_score
 
+sequence_training:
+  max_epochs: 40
+  patience: 6
+  weight_decay: 0.0001
+
 split:
   strategy: purged_chronological
   train_fraction: 0.70

@@ -2,10 +2,8 @@
 
 from __future__ import annotations
 
-import json
 from importlib.metadata import version
 from pathlib import Path
-from tempfile import TemporaryDirectory
 
 import yaml
 
@@ -16,6 +14,10 @@ from retail_churn.evaluation.metrics import (
     select_validation_threshold,
 )
 from retail_churn.models.logistic_regression import fit_logistic_regression
+from retail_churn.training.validation_artifacts import (
+    stage_validation_run,
+    write_validation_artifacts,
+)
 from retail_churn.utils.paths import PROJECT_ROOT
 
 BASELINE_MODELS = ("logistic_regression", "xgboost")
@@ -86,18 +88,12 @@ def run_baseline_validation(
         "best_boosting_rounds": best_boosting_rounds,
         "library_versions": versions,
     }
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(prefix=".baseline-", dir=destination.parent) as temporary_dir:
-        staging = Path(temporary_dir)
-        predictions.to_parquet(staging / "validation_predictions.parquet", index=False)
-        (staging / "validation_metrics.json").write_text(
-            json.dumps({"threshold": threshold, **metrics}, indent=2, allow_nan=False) + "\n",
-            encoding="utf-8",
+    with stage_validation_run(destination) as staging:
+        write_validation_artifacts(
+            staging,
+            predictions=predictions,
+            threshold=threshold,
+            metrics=metrics,
+            run_config=run_config,
         )
-        (staging / "run_config.json").write_text(
-            json.dumps(run_config, indent=2, allow_nan=False) + "\n", encoding="utf-8"
-        )
-        if destination.exists():
-            raise FileExistsError(f"A baseline validation run already exists at {destination}.")
-        staging.rename(destination)
     return destination
