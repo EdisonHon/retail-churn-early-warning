@@ -1,0 +1,19 @@
+seed: 4776
+repetitions: 3
+primary_metric: average_precision
+metrics:
+  - average_precision
+  - roc_auc
+  - precision
+  - recall
+  - f1
+  - recall_at_5_percent
+  - recall_at_10_percent
+  - brier_score
+
+split:
+  strategy: purged_chronological
+  train_fraction: 0.70
+  validation_fraction: 0.15
+  test_fraction: 0.15
+

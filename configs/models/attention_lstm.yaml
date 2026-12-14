@@ -1,0 +1,7 @@
+name: attention_lstm
+hidden_size: 128
+attention_size: 64
+dropout: 0.2
+batch_size: 256
+learning_rate: 0.001
+

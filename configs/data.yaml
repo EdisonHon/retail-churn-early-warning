@@ -1,0 +1,65 @@
+source:
+  name: UCI Online Retail II
+  url: https://archive.ics.uci.edu/static/public/502/online%2Bretail%2Bii.zip
+  license: CC BY 4.0
+
+paths:
+  archive: data/raw/online_retail_ii.zip
+  workbook: data/raw/online_retail_II.xlsx
+  transactions: data/interim/transactions.parquet
+  invoice_events: data/interim/invoice_events.parquet
+  framing_index: data/processed/temporal_framing_index.parquet
+  weekly_features: data/processed/weekly_sequence_features.npy
+  weekly_metadata: data/processed/weekly_sequence_metadata.parquet
+  weekly_schema: data/processed/weekly_sequence_schema.json
+  baseline_features: data/processed/rfm_trend_features.parquet
+  weekly_preprocessed: data/processed/weekly_sequence_preprocessed.npy
+  weekly_no_clipping: data/processed/weekly_sequence_no_clipping.npy
+  weekly_preprocessing_parameters: data/processed/weekly_preprocessing_parameters.json
+  transaction_quality_json: outputs/metrics/transaction_quality.json
+  audit_json: outputs/metrics/data_audit.json
+  framing_json: outputs/metrics/temporal_framing.json
+  dataset_audit_json: outputs/metrics/dataset_audit.json
+
+cleaning:
+  require_customer_id: true
+  remove_nonpositive_quantity: true
+  remove_nonpositive_unit_price: true
+  cancelled_invoice_prefix: C
+
+temporal_framing:
+  # The largest warning gap defines the shared eligibility window.
+  observation_days: 90
+  warning_gap_days: [0, 7, 14, 30]
+  primary_inactivity_horizon_days: 60
+  robustness_inactivity_horizon_days: [30, 90]
+  snapshot_stride_days: 7
+  primary_min_history_purchase_days: 2
+  robustness_min_history_purchase_days: 1
+
+split:
+  strategy: purged_chronological
+  train_fraction: 0.70
+  validation_fraction: 0.15
+  test_fraction: 0.15
+
+preprocessing:
+  fit_on_split: train
+  clip_quantile: 0.999
+  clip_features:
+    - product_day_variety
+    - purchase_quantity
+    - purchase_revenue
+    - return_value
+  log1p_features:
+    - purchase_invoice_count
+    - purchase_day_count
+    - product_day_variety
+    - purchase_quantity
+    - purchase_revenue
+    - cancellation_invoice_count
+    - return_value
+  scale_features: all
+  sensitivity_variants:
+    - no_clipping
+

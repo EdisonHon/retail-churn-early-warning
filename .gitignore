@@ -1,0 +1,47 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Environments and secrets
+.venv/
+.env
+.env.*
+!.env.example
+
+# Editors and notebooks
+.vscode/
+.idea/
+.ipynb_checkpoints/
+
+# Raw, derived, and model artifacts
+data/raw/*
+data/interim/*
+data/processed/*
+!data/raw/.gitkeep
+!data/interim/.gitkeep
+!data/processed/.gitkeep
+/outputs/**
+!/outputs/checkpoints/
+!/outputs/logs/
+!/outputs/metrics/
+!outputs/checkpoints/.gitkeep
+!outputs/logs/.gitkeep
+!outputs/metrics/.gitkeep
+
+# Course submission copies and source bundles
+/reports/course_submissions/
+
+# Generated report assets
+reports/figures/*
+reports/tables/*
+!reports/figures/.gitkeep
+!reports/tables/.gitkeep
+
+# OS files
+.DS_Store
+Thumbs.db
+
