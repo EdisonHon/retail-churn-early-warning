@@ -170,6 +170,15 @@ mean paired changes for the four sequence models ranged from −0.000150 to +0.0
 See the [sensitivity notes](docs/no_clipping_sensitivity.md) and the
 [paired comparison table](reports/tables/no_clipping_test_comparison.csv).
 
+### Expanded-cohort sensitivity
+
+Requiring one purchase day raised the test positive rate from 24.21% to 42.22%.
+Attention-LSTM led the four tested models at every warning gap on the expanded test set.
+On the original test samples, the expanded fits increased AP at every gap for LSTM and
+Attention-LSTM and decreased AP at every gap for both tabular baselines.
+See the [sensitivity notes](docs/expanded_cohort_sensitivity.md) and the
+[paired comparison table](reports/tables/expanded_cohort_test_comparison.csv).
+
 ## Repository Layout
 
 | Path | Purpose |
