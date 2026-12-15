@@ -179,6 +179,12 @@ Attention-LSTM and decreased AP at every gap for both tabular baselines.
 See the [sensitivity notes](docs/expanded_cohort_sensitivity.md) and the
 [paired comparison table](reports/tables/expanded_cohort_test_comparison.csv).
 
+### Inactivity-horizon sensitivity
+
+The 30-, 60-, and 90-day labels share one calendar and the same 3,091 test samples per
+warning gap. The test positive rates are 47.46%, 25.91%, and 16.98%, respectively. See the
+[matched split and input preparation](docs/label_horizon_sensitivity.md).
+
 ## Repository Layout
 
 | Path | Purpose |
