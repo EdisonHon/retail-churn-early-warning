@@ -170,6 +170,12 @@ observation bins across the four warning gaps. Its output was more sensitive to 
 highest-weighted recurrent state than the lowest-weighted state. See the
 [methods, figure, and tables](docs/attention_analysis.md).
 
+### Probability calibration
+
+Mean predicted inactivity exceeded the 24.21% observed test rate for every model and
+warning gap. CNN-LSTM had the lowest mean fixed-bin calibration error at all four gaps.
+See the [reliability figure, metric tables, and methods](docs/calibration_analysis.md).
+
 ### No-clipping sensitivity
 
 Removing the weekly feature caps preserved all six AP ranks at every warning gap. The
