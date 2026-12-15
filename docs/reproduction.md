@@ -147,11 +147,13 @@ Run these blocks after the primary test audit. Keep `$RepoPython`, `$Device`, `$
 
 The attention analysis replays the frozen Attention-LSTM checkpoints. The calibration analysis
 uses the saved primary test probabilities. See the [attention methods](attention_analysis.md)
-and the [calibration methods](calibration_analysis.md).
+the [calibration methods](calibration_analysis.md), and the
+[significance methods](significance_analysis.md).
 
 ```powershell
 & $RepoPython scripts/analyze_attention.py --device $Device --reports-root $RunReports
 & $RepoPython scripts/analyze_calibration.py --reports-root $RunReports
+& $RepoPython scripts/significance_tests.py --table "$RunReports/tables/primary_test_significance.csv"
 ```
 
 ### No clipping
@@ -170,7 +172,24 @@ and the [calibration methods](calibration_analysis.md).
 & $RepoPython scripts/run_expanded_cohort.py fit --selection $Selection --device $Device
 & $RepoPython scripts/run_expanded_cohort.py freeze --selection $Selection --device $Device
 & $RepoPython scripts/run_expanded_cohort.py test --selection $Selection --device $Device
-& $RepoPython scripts/run_expanded_cohort.py report --selection $Selection --table "$RunReports/tables/expanded_cohort_test_comparison.csv"
+& $RepoPython scripts/run_expanded_cohort.py report --selection $Selection --table "$RunReports/tables/expanded_cohort_test_comparison_six_models.csv"
+```
+
+### Expanded-cohort hyperparameter search
+
+This stage repeats the primary hyperparameter search on the expanded cohort. It needs the
+completed expanded-cohort run from the previous section. See the
+[search methods](hyperparameter_search.md).
+
+```powershell
+& $RepoPython scripts/search_expanded_hyperparameters.py plan
+& $RepoPython scripts/search_expanded_hyperparameters.py screen --device $Device
+& $RepoPython scripts/search_expanded_hyperparameters.py lock
+& $RepoPython scripts/search_expanded_hyperparameters.py changed
+& $RepoPython scripts/search_expanded_hyperparameters.py fit --device $Device
+& $RepoPython scripts/search_expanded_hyperparameters.py freeze --device $Device
+& $RepoPython scripts/search_expanded_hyperparameters.py test --device $Device
+& $RepoPython scripts/search_expanded_hyperparameters.py report --table "$RunReports/tables/expanded_cohort_hyperparameter_search.csv"
 ```
 
 ### Inactivity horizons

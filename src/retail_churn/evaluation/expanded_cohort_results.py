@@ -16,7 +16,10 @@ from retail_churn.training.primary_protocol import PrimaryProtocol
 from retail_churn.training.primary_validation_lock import FROZEN_VALIDATION_FILENAME
 from retail_churn.utils.paths import PROJECT_ROOT
 
-DEFAULT_EXPANDED_TABLE = PROJECT_ROOT / "reports/tables/expanded_cohort_test_comparison.csv"
+# The published four-model table keeps its name; the six-model extension writes its own.
+DEFAULT_EXPANDED_TABLE = (
+    PROJECT_ROOT / "reports/tables/expanded_cohort_test_comparison_six_models.csv"
+)
 FIT_KEYS = ["model", "warning_gap_days", "fitted_seed"]
 
 

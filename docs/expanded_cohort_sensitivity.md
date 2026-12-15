@@ -13,6 +13,9 @@ rows. Logistic Regression fits its standardization on those training rows as wel
 
 Logistic Regression, XGBoost, LSTM, and Attention-LSTM use their
 [locked primary configurations](../configs/primary_selected.yaml) at 0, 7, 14, and 30 days.
+
+> The text through the comparison table describes the original four-model run. The
+> six-model extension is described in the last section and reported in a separate table.
 Logistic Regression uses one deterministic fit per gap. The three other models use seeds
 4776, 4777, and 4778. This gives 40 physical fits and 48 reporting slots. The validation
 cutoffs and checkpoints are frozen before scoring the expanded test rows.
@@ -56,3 +59,28 @@ On the matched test samples, the expanded fits increased mean AP at every gap fo
 for Logistic Regression (−0.0107 to −0.0004) and XGBoost (−0.0304 to −0.0013).
 Both sets of fits use the locked primary hyperparameters. Each cohort uses its own
 training and validation samples.
+
+## Six-model extension
+
+The extension adds GRU and CNN-LSTM, so the expanded-cohort comparison covers the same six
+models as the primary experiment. It refits all six models with the
+[locked primary configurations](../configs/primary_selected.yaml) and the same seeds, which
+gives 64 physical fits and 72 reporting slots. The code now defines the experiment with six
+models and writes the [six-model table](../reports/tables/expanded_cohort_test_comparison_six_models.csv).
+The original four-model outputs and table above are unchanged.
+
+The published six-model fits were trained on a Google Colab GPU rather than the RTX 4080
+SUPER used for the other experiments, so the four repeated models differ slightly from the
+original run. Their full-expanded AP differs by at most 0.0016 and their matched AP by at
+most 0.0045 from the original run. The ordering of the four models is unchanged on the full
+expanded test set.
+
+All four sequence models score higher full-expanded AP than both baselines at every gap
+(0.627 to 0.637 against 0.597 to 0.608). Attention-LSTM has the highest full-expanded AP at
+7, 14, and 30 days. At 0 days, GRU is 0.0001 AP higher than Attention-LSTM. On the matched
+established test rows, training on the expanded cohort raises the mean AP of all four
+sequence models at every gap: GRU by 0.0103 to 0.0216, CNN-LSTM by 0.0057 to 0.0158, LSTM by
+0.0084 to 0.0133, and Attention-LSTM by 0.0010 to 0.0070. It lowers the mean AP of XGBoost
+at every gap and of Logistic Regression at every gap except 30 days, where the change is
+-0.0004.
+
