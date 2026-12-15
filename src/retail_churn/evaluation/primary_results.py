@@ -34,8 +34,8 @@ MODEL_STYLES = {
 }
 
 
-def summarize_primary_metrics(scores: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Summarize physical fits and pair changes by model and fitted seed."""
+def summarize_average_precision(scores: pd.DataFrame) -> pd.DataFrame:
+    """Rank mean AP and pair changes from gap zero by model and fitted seed."""
     group_keys = ["model", "warning_gap_days"]
     pair_keys = ["model", "fitted_seed"]
 
@@ -64,9 +64,14 @@ def summarize_primary_metrics(scores: pd.DataFrame) -> tuple[pd.DataFrame, pd.Da
         ap[f"ap_difference_vs_{baseline}"] = ap["mean_ap"] - ap["warning_gap_days"].map(
             baselines[baseline]
         )
-    ap = ap.sort_values(["warning_gap_days", "ap_rank", "model"], ignore_index=True)
+    return ap.sort_values(["warning_gap_days", "ap_rank", "model"], ignore_index=True)
 
-    # 3. Keep supporting metrics in a tidy table with the same fitted-seed convention.
+
+def summarize_primary_metrics(scores: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Report average precision and supporting metrics for the primary comparison."""
+    ap = summarize_average_precision(scores)
+    group_keys = ["model", "warning_gap_days"]
+    fits = scores.drop_duplicates([*group_keys, "fitted_seed"])
     long_scores = fits.melt(id_vars=group_keys, value_vars=SUPPORTING_METRICS, var_name="metric")
     supporting = (
         long_scores.groupby([*group_keys, "metric"], sort=False)["value"]

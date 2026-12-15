@@ -96,3 +96,36 @@ python scripts/run_label_horizon_validation.py freeze --gap 14 --device cuda
 
 The added fits and manifests are under `outputs/experiments/robustness/label_horizons/gap_14d/`.
 Their separate output directory preserves the original endpoint locks.
+
+## Held-out evaluation
+
+The evaluator scores 90 physical fits from the six frozen manifests, with 108 logical
+reporting slots. It uses the saved validation threshold for threshold-based metrics and
+continuous probabilities for AP. Every fit is evaluated on the same 3,091 customer-target
+pairs in the relevant gap, with labels defined by its horizon. Test predictions and metrics
+are kept locally under each group's `test/` directory.
+
+```powershell
+python scripts/evaluate_label_horizons.py test --device cuda
+python scripts/evaluate_label_horizons.py report
+```
+
+The [test comparison table](../reports/tables/label_horizon_test_comparison.csv) records
+mean AP, sample SD across physical fitted seeds, test and validation ranks among the four
+models, and paired AP changes from gap zero. For the matched 60-day experiment, it also
+recomputes AP for the original primary fits on the same 3,091 test pairs and compares the
+two sets of fits seed by seed. AP depends on positive prevalence, which differs by horizon.
+
+## Findings
+
+LSTM and Attention-LSTM occupied the top two mean test AP ranks in all nine horizon and
+gap combinations. LSTM led at gap zero under the 30- and 60-day labels. Attention-LSTM
+led in the other seven combinations, including every 14- and 30-day gap. At gap 14 both
+sequence models had lower test AP than at either endpoint for each horizon.
+
+The validation and test leaders agreed at gap 14 for all three horizons. Under the 30-day
+label, the switch from LSTM at gap zero to Attention-LSTM at gap 14 occurred in both splits.
+At gap 30, validation favored Logistic Regression under the 30- and 60-day labels, and test
+favored Attention-LSTM. Under the 90-day label, Attention-LSTM led all three test gaps,
+including gap zero where validation favored LSTM. These rankings describe four held-out
+weeks. The top two test AP values differ by less than 0.005 in five of the nine combinations.
