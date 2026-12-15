@@ -45,6 +45,10 @@ See the [temporal framing](docs/temporal_framing.md) and [input and split audit]
 
 ## Reproduce the project
 
+To verify saved results without retraining, download the ZIP and its SHA-256 file from the
+[GitHub Release](https://github.com/EdisonHon/retail-churn-early-warning/releases/tag/reproducibility-081cf36).
+Follow the instructions in the ZIP's `REPRODUCTION_PACKAGE.md`.
+
 The [reproduction guide](docs/reproduction.md) covers installation, dataset preparation,
 a small validation run, the full primary experiment, and every follow-up analysis. It also shows
 how to keep a fresh run's configuration lock and regenerated results under `outputs/`.
