@@ -56,6 +56,9 @@ reports/tables/*
 !reports/figures/attention_weight_profiles.png
 !reports/figures/primary_test_reliability.png
 
+# Local archives of notebook results
+/local_artifacts/
+
 # OS files
 .DS_Store
 Thumbs.db
