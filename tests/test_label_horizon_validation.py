@@ -1,4 +1,4 @@
-"""Verify the endpoint fit matrix and the explicitly shared input gap coverage."""
+"""Verify the fit matrices and the explicitly shared input gap coverage."""
 
 from pathlib import Path
 from unittest.mock import Mock
@@ -14,8 +14,9 @@ from retail_churn.training.primary_protocol import load_primary_protocol
 from retail_churn.training.primary_selection import DEFAULT_SELECTION
 
 
-def test_horizon_protocols_refit_twenty_runs_on_each_matched_split(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(("gaps", "fit_count"), [((0, 30), 20), ((14,), 10)])
+def test_horizon_protocols_fit_each_approved_gap_on_the_matched_split(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, gaps: tuple[int, ...], fit_count: int
 ) -> None:
     primary = load_primary_protocol()
     selection = yaml.safe_load(DEFAULT_SELECTION.read_text(encoding="utf-8"))
@@ -31,23 +32,25 @@ def test_horizon_protocols_refit_twenty_runs_on_each_matched_split(
     }
     monkeypatch.setattr(label_horizon_validation, "check_label_horizon_inputs", lambda *_: receipt)
 
-    protocols = label_horizon_validation.label_horizon_protocols(primary, selection, tmp_path)
+    protocols = label_horizon_validation.label_horizon_protocols(
+        primary, selection, tmp_path, gaps=gaps
+    )
     assert tuple(protocols) == (30, 60, 90)
     assert (
         len({protocol.fingerprint for protocol in protocols.values()} | {primary.fingerprint}) == 4
     )
 
     for horizon, protocol in protocols.items():
-        assert protocol.gaps == (0, 30)
+        assert protocol.gaps == gaps
         assert protocol.input_gaps == primary.gaps
         assert protocol.splits == matched_splits
         assert protocol.data_config == tmp_path / f"horizon_{horizon}d/data.yaml"
         jobs = locked_model_runs(protocol)
-        assert len(jobs) == 20
+        assert len(jobs) == fit_count
         assert {(job.model, job.gap, job.seed) for job in jobs} == {
             (model, gap, seed)
             for model in ("logistic_regression", "xgboost", "lstm", "attention_lstm")
-            for gap in (0, 30)
+            for gap in gaps
             for seed in ((4776,) if model == "logistic_regression" else (4776, 4777, 4778))
         }
         assert all(

@@ -7,7 +7,12 @@ import logging
 from pathlib import Path
 
 from retail_churn.data.label_horizons import HORIZON_INPUTS, HORIZONS
-from retail_churn.training.label_horizon_validation import HORIZON_OUTPUT, label_horizon_protocols
+from retail_churn.training.label_horizon_validation import (
+    ENDPOINT_GAPS,
+    HORIZON_OUTPUT,
+    MIDPOINT_GAP,
+    label_horizon_protocols,
+)
 from retail_churn.training.primary_final_validation import (
     final_validation_status,
     locked_model_runs,
@@ -24,11 +29,14 @@ from retail_churn.training.primary_validation_lock import freeze_validation_runs
 
 
 def main() -> None:
-    """Run the selected train and validation stage at the two approved warning gaps."""
+    """Run the selected train and validation stage at the endpoints or the 14-day gap."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("plan", "status", "fit", "freeze"))
     parser.add_argument(
         "--horizon", type=int, choices=HORIZONS, help="Select one inactivity horizon."
+    )
+    parser.add_argument(
+        "--gap", type=int, choices=(MIDPOINT_GAP,), help="Run only the 14-day extension."
     )
     parser.add_argument("--protocol", type=Path, default=DEFAULT_PROTOCOL)
     parser.add_argument("--selection", type=Path, default=DEFAULT_SELECTION)
@@ -39,16 +47,19 @@ def main() -> None:
     args = parser.parse_args()
 
     horizons = (args.horizon,) if args.horizon is not None else HORIZONS
+    gaps = ENDPOINT_GAPS if args.gap is None else (args.gap,)
+    # Keep the existing endpoint manifests immutable when adding the midpoint fits.
+    output_root = args.output_root if args.gap is None else args.output_root / f"gap_{args.gap}d"
     primary_output = args.primary_output.resolve()
-    if args.output_root.resolve().is_relative_to(primary_output):
+    if output_root.resolve().is_relative_to(primary_output):
         parser.error("Use a separate output root for the matched horizon validation fits.")
     primary = load_primary_protocol(args.protocol)
     selection = read_locked_selection(primary, args.primary_output, args.selection)
-    protocols = label_horizon_protocols(primary, selection, args.inputs_root)
+    protocols = label_horizon_protocols(primary, selection, args.inputs_root, gaps=gaps)
     logging.basicConfig(level=logging.INFO, format="%(message)s")
 
     for horizon in horizons:
-        output = args.output_root / f"horizon_{horizon}d"
+        output = output_root / f"horizon_{horizon}d"
         if output.resolve().is_relative_to(primary_output):
             parser.error("Use a separate output directory for each matched horizon.")
         protocol = protocols[horizon]

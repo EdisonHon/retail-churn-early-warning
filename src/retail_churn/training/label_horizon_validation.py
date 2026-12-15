@@ -1,4 +1,4 @@
-"""Bind the endpoint validation fits to the matched inactivity-horizon inputs."""
+"""Bind validation fits to the matched inactivity-horizon inputs."""
 
 from __future__ import annotations
 
@@ -19,18 +19,25 @@ from retail_churn.training.primary_protocol import PrimaryProtocol
 from retail_churn.utils.paths import PROJECT_ROOT
 
 ENDPOINT_GAPS = (0, 30)
+MIDPOINT_GAP = 14
 HORIZON_MODELS = ("logistic_regression", "xgboost", "lstm", "attention_lstm")
 HORIZON_OUTPUT = PROJECT_ROOT / "outputs/experiments/robustness/label_horizons"
 
 
 def label_horizon_protocols(
-    primary: PrimaryProtocol, selection: dict[str, Any], inputs_root: Path
+    primary: PrimaryProtocol,
+    selection: dict[str, Any],
+    inputs_root: Path,
+    *,
+    gaps: tuple[int, ...] = ENDPOINT_GAPS,
 ) -> dict[int, PrimaryProtocol]:
     """Use the original locked settings and the verified common split for each horizon."""
     if primary.weekly_variant != "standard" or selection["primary_protocol"] != primary.fingerprint:
         raise ValueError("Horizon validation requires the standard primary configuration lock.")
-    if not set(ENDPOINT_GAPS).issubset(primary.gaps):
-        raise ValueError("The matched dataset must include the 0- and 30-day warning gaps.")
+    if gaps not in (ENDPOINT_GAPS, (MIDPOINT_GAP,)) or not set(gaps).issubset(primary.gaps):
+        raise ValueError(
+            "Expected the 0/30-day endpoints or the 14-day gap in the matched dataset."
+        )
 
     receipt = check_label_horizon_inputs(primary, inputs_root)
     dataset_hash = sha256_file(inputs_root / RECEIPT_FILENAME)
@@ -47,7 +54,7 @@ def label_horizon_protocols(
             primary,
             data_config=inputs_root / config,
             data_config_hash=fingerprint,
-            gaps=ENDPOINT_GAPS,
+            gaps=gaps,
             input_gaps=primary.gaps,
             splits={
                 split: {key: counts[split][key] for key in ("weeks", "rows")}

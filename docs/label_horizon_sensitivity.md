@@ -79,3 +79,20 @@ python scripts/run_label_horizon_validation.py freeze --device cuda
 
 The validation artifacts are stored under `outputs/experiments/robustness/label_horizons/`.
 The runner uses separate output directories and a separate frozen manifest for each horizon.
+
+## 14-day validation extension
+
+The endpoint validation rankings motivated an evaluation near the middle of the gap range.
+The 14-day gap was selected using validation results, before any held-out evaluation in this
+horizon experiment. The extension keeps the matched split, locked model settings, and seed
+schedule. Each inactivity horizon adds ten physical fits and a 12-slot validation manifest.
+The combined design has 90 physical fits across the 0-, 14-, and 30-day gaps.
+
+```powershell
+python scripts/run_label_horizon_validation.py plan --gap 14
+python scripts/run_label_horizon_validation.py fit --gap 14 --device cuda
+python scripts/run_label_horizon_validation.py freeze --gap 14 --device cuda
+```
+
+The added fits and manifests are under `outputs/experiments/robustness/label_horizons/gap_14d/`.
+Their separate output directory preserves the original endpoint locks.
