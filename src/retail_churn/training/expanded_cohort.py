@@ -1,4 +1,4 @@
-"""Define the four-model expanded-cohort experiment on the fixed offline split."""
+"""Define the six-model expanded-cohort experiment on the fixed offline split."""
 
 from __future__ import annotations
 
@@ -16,7 +16,14 @@ from retail_churn.training.primary_protocol import PrimaryProtocol
 from retail_churn.training.primary_validation_lock import freeze_validation_runs
 from retail_churn.utils.paths import PROJECT_ROOT
 
-EXPANDED_MODELS = ("logistic_regression", "xgboost", "lstm", "attention_lstm")
+EXPANDED_MODELS = (
+    "logistic_regression",
+    "xgboost",
+    "lstm",
+    "gru",
+    "cnn_lstm",
+    "attention_lstm",
+)
 DEFAULT_EXPANDED_OUTPUT = PROJECT_ROOT / "outputs/experiments/robustness/expanded_cohort"
 
 

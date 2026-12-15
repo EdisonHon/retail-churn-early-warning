@@ -185,7 +185,7 @@ and the [calibration methods](calibration_analysis.md).
 & $RepoPython scripts/evaluate_label_horizons.py report --selection $Selection --table "$RunReports/tables/label_horizon_test_comparison.csv"
 ```
 
-The three sensitivity experiments fit 48, 40, and 90 physical models, respectively. See the
+The three sensitivity experiments fit 48, 64, and 90 physical models, respectively. See the
 [no-clipping](no_clipping_sensitivity.md), [expanded-cohort](expanded_cohort_sensitivity.md), and
 [inactivity-horizon](label_horizon_sensitivity.md) notes for the comparison rules.
 

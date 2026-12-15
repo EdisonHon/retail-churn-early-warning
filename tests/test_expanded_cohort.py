@@ -52,7 +52,7 @@ def test_expanded_eligibility_preserves_established_rows_and_primary_weeks() -> 
         build_expanded_metadata(changed, primary, 1)
 
 
-def test_expanded_protocol_uses_the_locked_choices_and_forty_physical_runs(
+def test_expanded_protocol_uses_the_locked_choices_and_sixty_four_physical_runs(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     primary = load_primary_protocol()
@@ -67,13 +67,15 @@ def test_expanded_protocol_uses_the_locked_choices_and_forty_physical_runs(
     monkeypatch.setattr(expanded_cohort, "read_expanded_dataset", lambda *_args: ({}, receipt))
     protocol = expanded_cohort.expanded_cohort_protocol(primary, selected, tmp_path)
     jobs = expanded_cohort.expanded_cohort_runs(protocol)
-    assert len(jobs) == len({job.relative_path for job in jobs}) == 40
+    assert len(jobs) == len({job.relative_path for job in jobs}) == 64
     assert protocol.gaps == primary.gaps and protocol.seeds == primary.seeds
     assert protocol.fingerprint != primary.fingerprint
     assert {job.model for job in jobs} == {
         "logistic_regression",
         "xgboost",
         "lstm",
+        "gru",
+        "cnn_lstm",
         "attention_lstm",
     }
     assert {job.seed for job in jobs if job.model == "logistic_regression"} == {4776}

@@ -49,6 +49,7 @@ reports/tables/*
 !reports/tables/attention_readout_ablation.csv
 !reports/tables/primary_test_calibration.csv
 !reports/tables/primary_test_calibration_bins.csv
+!reports/tables/primary_test_significance.csv
 !reports/figures/primary_test_ap_by_gap.png
 !reports/figures/attention_weight_profiles.png
 !reports/figures/primary_test_reliability.png
