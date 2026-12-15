@@ -30,7 +30,7 @@ evaluation.
 
 ## Input preparation
 
-From the repository root, follow the [primary input preparation](../README.md#reproduce-the-model-inputs)
+From the repository root, follow the [primary input preparation](reproduction.md#prepare-the-data)
 and then run these commands.
 
 ```powershell
@@ -70,6 +70,8 @@ at each gap supplies its other two seed slots. The freeze replays every physical
 on validation before recording the checkpoint checksum and the selected validation threshold.
 
 Use the completed [primary experiment](primary_experiment.md) and prepared matched inputs.
+For a fresh run, use the local selection and table paths in the
+[reproduction guide](reproduction.md#inactivity-horizons).
 
 ```powershell
 python scripts/run_label_horizon_validation.py plan

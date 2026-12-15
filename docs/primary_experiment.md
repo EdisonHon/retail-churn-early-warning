@@ -5,6 +5,9 @@ dataset. There are 45 training weeks, 10 validation weeks, and 9 test weeks. Eac
 gap uses 38,104 training rows, 6,135 validation rows, and 6,927 test rows. The four warning
 gaps are 0, 7, 14, and 30 days, with matched customer-target pairs and labels.
 
+Use the [reproduction guide](reproduction.md#run-the-primary-experiment) for installation,
+data preparation, and the full sequence of commands from a clean clone.
+
 ## Fixed model search
 
 The [primary configuration](../configs/primary_experiment.yaml) defines the grid and seed
@@ -49,16 +52,17 @@ settings, protocol fingerprint, fitted checkpoint, validation predictions, thres
 metrics in `outputs/experiments/primary_60_day/screening/`. Sequence models also save the
 training history. A run is published only after its artifacts have been written.
 
-After all 96 runs are complete, generate the first lock.
+After all 96 runs are complete, generate the first lock in the local output directory.
 
 ```powershell
-python scripts/lock_primary_configs.py
+$Selection = 'outputs/experiments/primary_60_day/reproduced_selection.yaml'
+python scripts/lock_primary_configs.py --selection $Selection
 ```
 
-The command writes [configs/primary_selected.yaml](../configs/primary_selected.yaml)
-with the selected configuration and
-its full-precision validation AP for each gap. An existing lock is preserved if the
-computed choices differ.
+This saves the selected configuration and its full-precision validation AP for each gap.
+The [published selection](../configs/primary_selected.yaml) records the original screening.
+Fresh screening can produce different scores even when it selects the same configurations.
+Use the local selection for the subsequent steps of the same run.
 
 ## Final validation fits and the second lock
 
@@ -72,10 +76,10 @@ seeds.
 Use the commands below to inspect, complete, and audit the additional validation fits.
 
 ```powershell
-python scripts/fit_primary_validation.py plan
-python scripts/fit_primary_validation.py status
-python scripts/fit_primary_validation.py run
-python scripts/freeze_primary_validation.py
+python scripts/fit_primary_validation.py plan --selection $Selection
+python scripts/fit_primary_validation.py status --selection $Selection
+python scripts/fit_primary_validation.py run --selection $Selection
+python scripts/freeze_primary_validation.py --selection $Selection
 ```
 
 The fitting entry point verifies the first lock, resumes matching runs, and saves the new
@@ -137,7 +141,7 @@ artifacts without fitting models or running inference.
 Generate the aggregates from the audited test artifacts.
 
 ```powershell
-python scripts/summarize_primary_test.py --lock outputs/experiments/primary_60_day/frozen_validation_runs.json
+python scripts/summarize_primary_test.py --lock outputs/experiments/primary_60_day/frozen_validation_runs.json --reports-root outputs/reproduced_reports
 ```
 
 The [AP table](../reports/tables/primary_test_average_precision.csv) ranks models by mean held-out

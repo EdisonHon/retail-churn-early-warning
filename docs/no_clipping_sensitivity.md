@@ -17,7 +17,8 @@ their original tabular test results as references in both sets of rankings.
 ## Reproduction
 
 From the repository root, use the existing model inputs and the completed
-[primary experiment](primary_experiment.md).
+[primary experiment](primary_experiment.md). For a fresh run, pass the selection and table
+paths from the [reproduction guide](reproduction.md#no-clipping).
 
 ```powershell
 python scripts/run_no_clipping.py plan

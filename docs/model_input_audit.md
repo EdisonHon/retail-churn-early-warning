@@ -6,14 +6,14 @@ The counts and feature statistics below describe the cleaned inputs after dedupl
 across workbook sheets. The preparation step removed 14,803 cross-sheet copies from
 timestamped rows with known customers, leaving 809,561 rows. The corresponding audit files
 are `outputs/metrics/transaction_quality.json` and `outputs/metrics/dataset_audit.json`.
-Generate them by following the [data preparation workflow](../README.md#reproduce-the-model-inputs).
+Generate them by following the [data preparation workflow](reproduction.md#prepare-the-data).
 See the [raw workbook audit](raw_workbook_audit.md) for statistics before deduplication.
 
 ## Scope
 
-This audit covers the approved primary dataset only: established customers, a 90-day
-observation window, a fixed 60-day inactivity target, and warning gaps of 0, 7, 14, and 30
-days. No model has been trained.
+This audit covers the primary model inputs for established customers, a 90-day observation
+window, a fixed 60-day inactivity target, and warning gaps of 0, 7, 14, and 30 days.
+See the [primary experiment protocol](primary_experiment.md) for the subsequent model fits.
 
 ## Neural input
 

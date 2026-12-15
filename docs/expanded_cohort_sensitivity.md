@@ -20,7 +20,8 @@ cutoffs and checkpoints are frozen before scoring the expanded test rows.
 ## Reproduction
 
 Use the prepared primary dataset and the completed
-[primary experiment](primary_experiment.md) from the repository root.
+[primary experiment](primary_experiment.md) from the repository root. For a fresh run, pass the
+local selection and table paths from the [reproduction guide](reproduction.md#expanded-cohort).
 
 ```powershell
 python scripts/run_expanded_cohort.py build
