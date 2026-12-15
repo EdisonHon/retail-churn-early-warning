@@ -163,6 +163,13 @@ seed standard deviations, ranks, and differences from the table baselines. The
 [supporting metrics](reports/tables/primary_test_supporting_metrics.csv) include Brier score
 and weekly alert recall. XGBoost had the highest mean Recall@10% at 0, 7, and 14 days.
 
+### Attention analysis
+
+Attention-LSTM allocated 58.9% to 73.2% of mean attention weight to the four latest
+observation bins across the four warning gaps. Its output was more sensitive to removing the
+highest-weighted recurrent state than the lowest-weighted state. See the
+[methods, figure, and tables](docs/attention_analysis.md).
+
 ### No-clipping sensitivity
 
 Removing the weekly feature caps preserved all six AP ranks at every warning gap. The

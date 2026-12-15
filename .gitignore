@@ -45,7 +45,10 @@ reports/tables/*
 !reports/tables/no_clipping_test_comparison.csv
 !reports/tables/expanded_cohort_test_comparison.csv
 !reports/tables/label_horizon_test_comparison.csv
+!reports/tables/attention_weight_profiles.csv
+!reports/tables/attention_readout_ablation.csv
 !reports/figures/primary_test_ap_by_gap.png
+!reports/figures/attention_weight_profiles.png
 
 # OS files
 .DS_Store

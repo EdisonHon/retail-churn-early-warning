@@ -1,0 +1,5 @@
+warning_gap_days,test_samples_per_fit,mean_highest_attention_weight,mean_lowest_attention_weight,highest_mean_absolute_logit_change,lowest_mean_absolute_logit_change,paired_mean_logit_change_difference,highest_mean_absolute_probability_change,lowest_mean_absolute_probability_change,higher_change_after_removing_highest_fraction,paired_logit_change_difference_seed_sd,fitted_runs
+0,6927,0.49205836,0.00312846,0.34505958,0.00189778,0.34316181,0.06679966,0.00039358,0.98166594,0.01034293,3
+7,6927,0.51752169,0.00238847,0.37881233,0.00146798,0.37734435,0.07551453,0.00030439,0.98763293,0.03291702,3
+14,6927,0.47130466,0.00228012,0.33537325,0.00167776,0.33369549,0.06689477,0.00032727,0.99412925,0.05505750,3
+30,6927,0.45101205,0.00306249,0.31953955,0.00220668,0.31733287,0.06541158,0.00045902,0.99749771,0.04523333,3

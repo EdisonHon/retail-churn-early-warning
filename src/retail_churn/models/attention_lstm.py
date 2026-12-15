@@ -35,9 +35,18 @@ class AttentionLSTMClassifier(nn.Module):
 
     def forward_with_attention(self, weekly: Tensor) -> tuple[Tensor, Tensor]:
         """Return logits and normalized per-week weights of shape (batch, weeks)."""
+        states, scores = self.encode_for_attention(weekly)
+        return self.attention_readout(states, scores)
+
+    def encode_for_attention(self, weekly: Tensor) -> tuple[Tensor, Tensor]:
+        """Return the recurrent states and their unnormalized attention scores."""
         states, _ = self.encoder(weekly)
+        return states, self.attention(states)
+
+    def attention_readout(self, states: Tensor, scores: Tensor) -> tuple[Tensor, Tensor]:
+        """Pool the states with normalized scores and classify the weighted context."""
         # Normalize across all real time steps, including weeks without purchases.
-        weights = self.attention(states).softmax(dim=1)
+        weights = scores.softmax(dim=1)
         context = (states * weights).sum(dim=1)
         logits = self.output(self.dropout(context)).squeeze(-1)
         return logits, weights.squeeze(-1)
