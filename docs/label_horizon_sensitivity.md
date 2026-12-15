@@ -49,3 +49,33 @@ The input checks verify the dataset checksums, label nesting, exact paired keys 
 horizons, and agreement between the matched 60-day test labels and the original primary test
 labels. The local receipt records the source and output checksums, target dates, and sample
 and positive counts for each split and horizon.
+
+## Endpoint validation
+
+The first comparison uses warning gaps of 0 and 30 days. It uses the same
+[locked model configurations](../configs/primary_selected.yaml) for all three inactivity
+horizons and refits on the matched split, including the 60-day reference.
+
+| Model | Seeds per gap | Fits per horizon |
+|---|---|---:|
+| Logistic Regression | 4776 | 2 |
+| XGBoost | 4776, 4777, 4778 | 6 |
+| LSTM | 4776, 4777, 4778 | 6 |
+| Attention-LSTM | 4776, 4777, 4778 | 6 |
+| Total | | 20 |
+
+The 60 fits use the matched training and validation rows. Each horizon has a frozen
+validation manifest with 24 reporting slots. The deterministic Logistic Regression fit
+at each gap supplies its other two seed slots. The freeze replays every physical checkpoint
+on validation before recording the checkpoint checksum and the selected validation threshold.
+
+Use the completed [primary experiment](primary_experiment.md) and prepared matched inputs.
+
+```powershell
+python scripts/run_label_horizon_validation.py plan
+python scripts/run_label_horizon_validation.py fit --device cuda
+python scripts/run_label_horizon_validation.py freeze --device cuda
+```
+
+The validation artifacts are stored under `outputs/experiments/robustness/label_horizons/`.
+The runner uses separate output directories and a separate frozen manifest for each horizon.

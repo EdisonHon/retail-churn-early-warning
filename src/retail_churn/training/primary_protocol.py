@@ -54,6 +54,7 @@ class PrimaryProtocol:
     model_candidates: dict[str, list[dict[str, Any]]]
     sequence_training: dict[str, Any]
     weekly_variant: str = "standard"
+    input_gaps: tuple[int, ...] | None = None
 
     @property
     def fingerprint(self) -> str:
@@ -70,6 +71,8 @@ class PrimaryProtocol:
         # Keep the standard fingerprint compatible with the frozen primary artifacts.
         if self.weekly_variant != "standard":
             data["weekly_variant"] = self.weekly_variant
+        if self.input_gaps is not None:
+            data["input_gaps"] = self.input_gaps
         return _config_fingerprint(data)
 
     def screening_runs(self) -> list[ScreeningRun]:
@@ -85,10 +88,15 @@ class PrimaryProtocol:
         """Check expected week counts and row counts on the existing offline dataset."""
         weeks = inputs.target_week_counts()
         rows = inputs.split_counts()
-        if tuple(rows.index) != self.gaps or any(
-            weeks[split] != self.splits[split]["weeks"]
-            or not rows[split].eq(self.splits[split]["rows"]).all()
-            for split in ACTIVE_SPLITS
+        expected_gaps = self.gaps if self.input_gaps is None else self.input_gaps
+        if (
+            tuple(rows.index) != expected_gaps
+            or not set(self.gaps).issubset(expected_gaps)
+            or any(
+                weeks[split] != self.splits[split]["weeks"]
+                or not rows[split].eq(self.splits[split]["rows"]).all()
+                for split in ACTIVE_SPLITS
+            )
         ):
             raise ValueError("Prepared inputs do not match the approved offline split and gaps.")
 

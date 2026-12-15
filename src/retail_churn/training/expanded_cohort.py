@@ -10,6 +10,7 @@ from retail_churn.data.expanded_cohort import DATA_CONFIG_FILENAME, read_expande
 from retail_churn.training.primary_final_validation import (
     FinalValidationRun,
     final_validation_status,
+    locked_model_runs,
 )
 from retail_churn.training.primary_protocol import PrimaryProtocol
 from retail_churn.training.primary_validation_lock import freeze_validation_runs
@@ -45,13 +46,7 @@ def expanded_cohort_protocol(
 
 def expanded_cohort_runs(protocol: PrimaryProtocol) -> list[FinalValidationRun]:
     """Plan one deterministic Logistic fit and three fits for each other model per gap."""
-    return [
-        FinalValidationRun(model, gap, seed, configs[0])
-        for model, configs in protocol.model_candidates.items()
-        for gap in protocol.gaps
-        for seed in protocol.seeds
-        if model != "logistic_regression" or seed == protocol.screening_seed
-    ]
+    return locked_model_runs(protocol)
 
 
 def freeze_expanded_validation(

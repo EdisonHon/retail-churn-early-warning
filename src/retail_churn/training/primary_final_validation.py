@@ -57,6 +57,17 @@ def final_validation_runs(
     ]
 
 
+def locked_model_runs(protocol: PrimaryProtocol) -> list[FinalValidationRun]:
+    """Plan a fresh fit for each fixed model setting, reusing deterministic Logistic fits."""
+    return [
+        FinalValidationRun(model, gap, seed, configs[0])
+        for model, configs in protocol.model_candidates.items()
+        for gap in protocol.gaps
+        for seed in protocol.seeds
+        if model != "logistic_regression" or seed == protocol.screening_seed
+    ]
+
+
 def final_validation_status(
     protocol: PrimaryProtocol, jobs: list[FinalValidationRun], output_root: Path
 ) -> dict[str, list[Path]]:
