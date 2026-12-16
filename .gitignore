@@ -49,9 +49,15 @@ reports/tables/*
 !reports/tables/attention_readout_ablation.csv
 !reports/tables/primary_test_calibration.csv
 !reports/tables/primary_test_calibration_bins.csv
+!reports/tables/primary_test_significance.csv
+!reports/tables/expanded_cohort_test_comparison_six_models.csv
+!reports/tables/expanded_cohort_hyperparameter_search.csv
 !reports/figures/primary_test_ap_by_gap.png
 !reports/figures/attention_weight_profiles.png
 !reports/figures/primary_test_reliability.png
+
+# Local archives of notebook results
+/local_artifacts/
 
 # OS files
 .DS_Store

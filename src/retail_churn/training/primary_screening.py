@@ -30,6 +30,7 @@ def read_primary_validation(
     model: str,
     gap: int,
     fitted_seed: int,
+    require_fit_artifacts: bool = True,
 ) -> tuple[dict[str, Any], dict[str, float | None]]:
     """Verify that a published validation run belongs to the approved protocol."""
     config = json.loads((directory / "run_config.json").read_text(encoding="utf-8"))
@@ -59,6 +60,8 @@ def read_primary_validation(
     for metric in ("threshold", "average_precision"):
         if not isinstance(metrics.get(metric), (int, float)) or not 0 <= metrics[metric] <= 1:
             raise ValueError(f"Missing or invalid validation {metric} at {directory}.")
+    if not require_fit_artifacts:
+        return config, metrics
     required = [checkpoint_name(model), "validation_predictions.parquet"]
     if model not in BASELINE_MODELS:
         required.append("epoch_history.csv")

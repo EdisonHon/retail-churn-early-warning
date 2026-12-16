@@ -17,6 +17,12 @@ warning gap. Attention-LSTM had the highest mean AP at all four gaps. At 30 days
 **0.4740 AP**, compared with **0.4332 AP** for Logistic Regression, the stronger tabular baseline
 at that gap. XGBoost had the highest mean recall under a 10% weekly alert budget at 0, 7, and 14 days.
 
+The paired customer bootstrap reports unadjusted 95% intervals for individual contrasts.
+At 30 days, all eight sequence-versus-baseline intervals were above zero.
+At 14 days, only Attention-LSTM against Logistic Regression was above zero. All eight
+baseline comparisons at both 0 and 7 days included zero. The 12 AP changes from gap zero
+for the four sequence models also included zero. See the [significance analysis](docs/significance_analysis.md).
+
 ![Primary test average precision and changes from the 0-day gap](reports/figures/primary_test_ap_by_gap.png)
 
 | Analysis | Main finding | Results and methods |
@@ -25,7 +31,10 @@ at that gap. XGBoost had the highest mean recall under a 10% weekly alert budget
 | No clipping | Removing the weekly feature caps preserved all six AP ranks at every gap. | [Comparison](reports/tables/no_clipping_test_comparison.csv) · [Methods](docs/no_clipping_sensitivity.md) |
 | Expanded cohort | Training on customers with at least one purchase day increased LSTM and Attention-LSTM AP on the original test cohort at every gap. | [Comparison](reports/tables/expanded_cohort_test_comparison.csv) · [Methods](docs/expanded_cohort_sensitivity.md) |
 | Inactivity horizons | LSTM and Attention-LSTM ranked in the top two among the four tested models at all 30-, 60-, and 90-day horizons and at gaps of 0, 14, and 30 days. | [Comparison](reports/tables/label_horizon_test_comparison.csv) · [Methods](docs/label_horizon_sensitivity.md) |
+| Customer bootstrap | At 30 days all eight comparisons against the baselines had unadjusted 95% intervals above zero. | [Intervals and p-values](reports/tables/primary_test_significance.csv) · [Methods](docs/significance_analysis.md) |
+| Expanded cohort, six models | Adding GRU and CNN-LSTM left the ranking of the original four models intact. Training on all active customers raised the AP of all four sequence models on the original customers. | [Comparison](reports/tables/expanded_cohort_test_comparison_six_models.csv) · [Methods](docs/expanded_cohort_sensitivity.md#six-model-extension) |
 | Temporal attention | The four most recent available observation bins received 58.9% to 73.2% of the mean attention weight. | [Profiles](reports/figures/attention_weight_profiles.png) · [Weight table](reports/tables/attention_weight_profiles.csv) · [Readout probe](reports/tables/attention_readout_ablation.csv) · [Methods](docs/attention_analysis.md) |
+| Hyperparameter search | Repeating the primary search on the expanded cohort changed test AP by at most about 0.0035. All four sequence models still scored above both baselines at every gap. | [Comparison](reports/tables/expanded_cohort_hyperparameter_search.csv) · [Methods](docs/hyperparameter_search.md) |
 | Probability calibration | Mean predicted inactivity exceeded the observed test rate at every model and gap. CNN-LSTM had the lowest fixed-bin calibration error at each gap. | [Reliability curves](reports/figures/primary_test_reliability.png) · [Metrics](reports/tables/primary_test_calibration.csv) · [Bins](reports/tables/primary_test_calibration_bins.csv) · [Methods](docs/calibration_analysis.md) |
 
 ## Experimental design
@@ -45,14 +54,17 @@ See the [temporal framing](docs/temporal_framing.md) and [input and split audit]
 
 ## Reproduce the project
 
-To verify saved results without retraining, download the ZIP and its SHA-256 file from the
-[GitHub Release](https://github.com/EdisonHon/retail-churn-early-warning/releases/tag/reproducibility-081cf36).
-Follow the instructions in the ZIP's `REPRODUCTION_PACKAGE.md`.
+- **Verify the original experiments.** The [original Release](https://github.com/EdisonHon/retail-churn-early-warning/releases/tag/reproducibility-081cf36)
+  contains the data, frozen fits, and saved predictions for the primary experiment and its original follow-up analyses.
+- **Verify the added analyses.** The [extended Release](https://github.com/EdisonHon/retail-churn-early-warning/releases/tag/extended-analyses-c530802)
+  contains the attachments needed to regenerate the bootstrap, six-model expanded-cohort, and
+  hyperparameter-search tables. Download the experiment ZIP, its SHA-256 file, and
+  [screening_scores.yaml](https://github.com/EdisonHon/retail-churn-early-warning/releases/download/extended-analyses-c530802/screening_scores.yaml) for the 96 validation screening scores.
 
-The [reproduction guide](docs/reproduction.md) covers installation, dataset preparation,
-a small validation run, the full primary experiment, and every follow-up analysis. It also shows
-how to keep a fresh run's configuration lock and regenerated results under `outputs/`.
-The [primary protocol](docs/primary_experiment.md) describes the search grid, seeds, and test audit.
+The [reproduction guide](docs/reproduction.md#verify-saved-results) identifies the checkout, assets,
+and commands for each verification path. It also documents installation and fresh training runs.
+The [Colab notebook](notebooks/retail_churn_colab.ipynb) can regenerate all three extended
+tables with the screening score attachment available in the runtime.
 
 ## Repository layout
 
@@ -62,13 +74,14 @@ The [primary protocol](docs/primary_experiment.md) describes the search grid, se
 | [`scripts/`](scripts/) | Commands for building data, fitting models, auditing predictions, and generating results |
 | [`configs/`](configs/) | Data settings, experiment design, and the published model selection |
 | [`tests/`](tests/) | Automated checks |
+| [`notebooks/`](notebooks/) | The Colab notebook for running the extended analyses on a hosted GPU |
 | [`docs/`](docs/) | Reproduction instructions, methods, and data audits |
+| [`reports/final/`](reports/final/) and [`reports/proposal/`](reports/proposal/) | Draft final report and the proposal |
 | [`reports/tables/`](reports/tables/) and [`reports/figures/`](reports/figures/) | Published aggregate results |
 | `data/` and `outputs/` | Local datasets, checkpoints, thresholds, prediction files, and run receipts |
 
 ## Data source
 
 The [UCI Online Retail II dataset](https://archive.ics.uci.edu/dataset/502/online+retail+ii)
-is distributed under CC BY 4.0. A clone includes the code and aggregate results. Raw workbooks,
-processed customer data, per-sample predictions, checkpoints, and course submission files are
-local artifacts.
+is distributed under CC BY 4.0. A clone includes the code, aggregate results, proposal, and
+report draft. The Releases distribute the data, per-sample predictions, and checkpoints.

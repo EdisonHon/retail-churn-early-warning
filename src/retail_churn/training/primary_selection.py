@@ -25,23 +25,60 @@ def select_primary_configurations(protocol: PrimaryProtocol, output_root: Path) 
             f"({len(status['pending'])} pending, {len(status['conflict'])} conflicting)."
         )
 
-    # 1. Collect the full-precision validation AP for every candidate and gap.
-    candidates: dict[str, dict[int, dict[int, float]]] = {}
-    for job in jobs:
-        _, metrics = read_primary_validation(
+    scores = collect_screening_scores(protocol, output_root)
+    return select_configurations_from_scores(protocol, scores)
+
+
+ScreeningScores = dict[str, dict[int, dict[int, float]]]
+
+
+def collect_screening_scores(
+    protocol: PrimaryProtocol, output_root: Path, *, require_fit_artifacts: bool = True
+) -> ScreeningScores:
+    """Collect full-precision AP from validation records that match the screening grid."""
+    candidates: ScreeningScores = {}
+    for job in protocol.screening_runs():
+        config, metrics = read_primary_validation(
             output_root / job.relative_path,
             protocol,
             model=job.model,
             gap=job.gap,
             fitted_seed=job.seed,
+            require_fit_artifacts=require_fit_artifacts,
         )
+        if config["model_config"] != job.model_config:
+            raise ValueError(f"Wrong candidate configuration at {job.relative_path}.")
         scores = candidates.setdefault(job.model, {}).setdefault(job.candidate, {})
         scores[job.gap] = float(metrics["average_precision"])
 
-    # 2. Resolve equal means in favor of the first candidate in the approved order.
+    return candidates
+
+
+def select_configurations_from_scores(
+    protocol: PrimaryProtocol, scores: ScreeningScores
+) -> dict[str, Any]:
+    """Validate the complete score grid and apply the approved candidate tie rule."""
+    if not isinstance(scores, dict) or set(scores) != set(protocol.model_candidates):
+        raise ValueError("Screening scores must contain every model in the protocol.")
     selections = {}
-    for model, model_scores in candidates.items():
-        means = {candidate: fmean(scores.values()) for candidate, scores in model_scores.items()}
+    for model, configs in protocol.model_candidates.items():
+        model_scores = scores[model]
+        candidates = range(1, len(configs) + 1)
+        if not isinstance(model_scores, dict) or set(model_scores) != set(candidates):
+            raise ValueError(f"Screening scores must cover every candidate for {model}.")
+        means = {}
+        for candidate in candidates:
+            gap_scores = model_scores[candidate]
+            if (
+                not isinstance(gap_scores, dict)
+                or set(gap_scores) != set(protocol.gaps)
+                or any(
+                    type(ap) not in (int, float) or not 0 <= ap <= 1 for ap in gap_scores.values()
+                )
+            ):
+                raise ValueError(f"Invalid screening scores for {model} candidate {candidate}.")
+            means[candidate] = fmean(gap_scores[gap] for gap in protocol.gaps)
+        # Tied means keep the first candidate in protocol order.
         best_candidate = max(means, key=means.__getitem__)
         selections[model] = {
             "candidate": best_candidate,

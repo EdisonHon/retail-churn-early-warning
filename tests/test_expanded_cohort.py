@@ -52,8 +52,9 @@ def test_expanded_eligibility_preserves_established_rows_and_primary_weeks() -> 
         build_expanded_metadata(changed, primary, 1)
 
 
-def test_expanded_protocol_uses_the_locked_choices_and_forty_physical_runs(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("model_set, expected_count", [("four", 40), ("six", 64)])
+def test_expanded_protocol_uses_the_locked_choices_and_expected_fit_count(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, model_set: str, expected_count: int
 ) -> None:
     primary = load_primary_protocol()
     selected = yaml.safe_load(DEFAULT_SELECTION.read_text(encoding="utf-8"))
@@ -65,17 +66,20 @@ def test_expanded_protocol_uses_the_locked_choices_and_forty_physical_runs(
         },
     }
     monkeypatch.setattr(expanded_cohort, "read_expanded_dataset", lambda *_args: ({}, receipt))
-    protocol = expanded_cohort.expanded_cohort_protocol(primary, selected, tmp_path)
+    if model_set == "four":
+        protocol = expanded_cohort.expanded_cohort_protocol(primary, selected, tmp_path)
+    else:
+        protocol = expanded_cohort.expanded_cohort_protocol(
+            primary, selected, tmp_path, models=expanded_cohort.EXPANDED_SIX_MODELS
+        )
     jobs = expanded_cohort.expanded_cohort_runs(protocol)
-    assert len(jobs) == len({job.relative_path for job in jobs}) == 40
+    assert len(jobs) == len({job.relative_path for job in jobs}) == expected_count
     assert protocol.gaps == primary.gaps and protocol.seeds == primary.seeds
     assert protocol.fingerprint != primary.fingerprint
-    assert {job.model for job in jobs} == {
-        "logistic_regression",
-        "xgboost",
-        "lstm",
-        "attention_lstm",
-    }
+    expected_models = {"logistic_regression", "xgboost", "lstm", "attention_lstm"}
+    if model_set == "six":
+        expected_models.update(("gru", "cnn_lstm"))
+    assert {job.model for job in jobs} == expected_models
     assert {job.seed for job in jobs if job.model == "logistic_regression"} == {4776}
     assert all(job.model_config == selected["models"][job.model]["model_config"] for job in jobs)
 

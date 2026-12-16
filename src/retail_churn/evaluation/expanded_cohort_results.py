@@ -17,6 +17,9 @@ from retail_churn.training.primary_validation_lock import FROZEN_VALIDATION_FILE
 from retail_churn.utils.paths import PROJECT_ROOT
 
 DEFAULT_EXPANDED_TABLE = PROJECT_ROOT / "reports/tables/expanded_cohort_test_comparison.csv"
+EXPANDED_SIX_TABLE = DEFAULT_EXPANDED_TABLE.with_name(
+    "expanded_cohort_test_comparison_six_models.csv"
+)
 FIT_KEYS = ["model", "warning_gap_days", "fitted_seed"]
 
 

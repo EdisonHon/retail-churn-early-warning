@@ -291,6 +291,7 @@ def test_primary_test_audit_rejects_changed_cutoffs_metrics_and_sample_order(
     synthetic_screening, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from retail_churn.evaluation import primary_test, primary_test_audit
+    from retail_churn.evaluation.significance import write_significance_table
     from retail_churn.training import primary_validation_lock
 
     protocol, root, job, _, synthetic_inputs = synthetic_screening
@@ -327,8 +328,14 @@ def test_primary_test_audit_rejects_changed_cutoffs_metrics_and_sample_order(
     scores_path.write_bytes(unchanged)
     predictions_path = output / scores.loc[0, "prediction_file"]
     pd.read_parquet(predictions_path).iloc[::-1].to_parquet(predictions_path, index=False)
+    table = root / "significance.csv"
+    table.write_text("existing result", encoding="utf-8")
     with pytest.raises(AssertionError, match="test samples"):
-        primary_test_audit.audit_primary_test(protocol, root, lock)
+        write_significance_table(output, table, protocol=protocol, lock_file=lock)
+    predictions_path.rename(predictions_path.with_name("removed_predictions.parquet"))
+    with pytest.raises(ValueError, match="prediction files do not match"):
+        write_significance_table(output, table, protocol=protocol, lock_file=lock)
+    assert table.read_text(encoding="utf-8") == "existing result"
 
 
 def test_no_clipping_uses_its_own_inputs_at_fit_freeze_and_test(

@@ -4,6 +4,37 @@ The [README](../README.md#results) links directly to the saved aggregate results
 experiments, follow the sections below from a clean clone. The commands use PowerShell and run
 from the repository root. Each Python command uses the checkout's virtual environment directly.
 
+## Verify saved results
+
+Download the ZIP and its companion SHA-256 from the corresponding Release. Compare the
+ZIP's SHA-256 with the checksum file and extract it into the root of the chosen checkout.
+Install the Python environment below before running the verification commands.
+
+| Saved results | Package and checkout | Verification |
+|---|---|---|
+| Primary experiment and original follow-up analyses | [Original Release](https://github.com/EdisonHon/retail-churn-early-warning/releases/tag/reproducibility-081cf36) at `081cf36` | Use `REPRODUCTION_PACKAGE.md` inside the ZIP. The attention analysis replays the saved checkpoints. |
+| Customer bootstrap and six-model expanded cohort | [Extended Release](https://github.com/EdisonHon/retail-churn-early-warning/releases/tag/extended-analyses-c530802) with verification code at `c08cf20` or a revision containing it | Use the commands below or the [Colab notebook](../notebooks/README.md). |
+| Expanded-cohort hyperparameter search | The same extended package and checkout, plus [screening_scores.yaml](https://github.com/EdisonHon/retail-churn-early-warning/releases/download/extended-analyses-c530802/screening_scores.yaml) from the Extended Release | Recompute the configuration choices from the 96 validation AP values and audit the selected fits against the saved test predictions. |
+
+To verify the three extended tables, check out `c08cf20` or a revision containing the
+verification code, then extract the extended ZIP into that checkout. Save the separately
+downloaded `screening_scores.yaml` in the checkout root or set `$ScreeningScores` to its path.
+From the repository root, run the following commands.
+
+```powershell
+$ReviewTables = 'outputs/release_verification/tables'
+$ScreeningScores = './screening_scores.yaml'
+$LockedRun = 'outputs/experiments/robustness/expanded_cohort_six_models_v2'
+& $RepoPython scripts/significance_tests.py --table "$ReviewTables/primary_test_significance.csv"
+& $RepoPython scripts/run_expanded_cohort.py report --model-set six --table "$ReviewTables/expanded_cohort_test_comparison_six_models.csv"
+& $RepoPython scripts/search_expanded_hyperparameters.py report --locked-output $LockedRun --screening-summary $ScreeningScores --table "$ReviewTables/expanded_cohort_hyperparameter_search.csv"
+```
+
+The commands audit and use saved predictions. Compare the generated CSVs with the
+[published tables](../reports/tables/). See the
+[tuning verification notes](hyperparameter_search.md#verify-the-published-table-with-saved-results)
+for details on the screening summary and the locked comparison run.
+
 ## Install
 
 Replace `YOUR_REPOSITORY_URL` with the repository URL or a local Git repository path.
@@ -143,15 +174,17 @@ published aggregates under `reports/`.
 Run these blocks after the primary test audit. Keep `$RepoPython`, `$Device`, `$Selection`, and
 `$RunReports` from the preceding sections.
 
-### Attention and calibration
+### Attention, calibration, and bootstrap
 
-The attention analysis replays the frozen Attention-LSTM checkpoints. The calibration analysis
-uses the saved primary test probabilities. See the [attention methods](attention_analysis.md)
-and the [calibration methods](calibration_analysis.md).
+The attention analysis replays the frozen Attention-LSTM checkpoints. The calibration and
+bootstrap analyses use the saved primary test probabilities. See the methods for
+[attention](attention_analysis.md), [calibration](calibration_analysis.md), and the
+[customer bootstrap](significance_analysis.md).
 
 ```powershell
 & $RepoPython scripts/analyze_attention.py --device $Device --reports-root $RunReports
 & $RepoPython scripts/analyze_calibration.py --reports-root $RunReports
+& $RepoPython scripts/significance_tests.py --table "$RunReports/tables/primary_test_significance.csv"
 ```
 
 ### No clipping
@@ -165,12 +198,33 @@ and the [calibration methods](calibration_analysis.md).
 
 ### Expanded cohort
 
+The default commands select the original four-model run. Use the following commands
+for the six-model extension. Both runs share the prepared expanded-cohort inputs.
+
 ```powershell
 & $RepoPython scripts/run_expanded_cohort.py build
-& $RepoPython scripts/run_expanded_cohort.py fit --selection $Selection --device $Device
-& $RepoPython scripts/run_expanded_cohort.py freeze --selection $Selection --device $Device
-& $RepoPython scripts/run_expanded_cohort.py test --selection $Selection --device $Device
-& $RepoPython scripts/run_expanded_cohort.py report --selection $Selection --table "$RunReports/tables/expanded_cohort_test_comparison.csv"
+& $RepoPython scripts/run_expanded_cohort.py fit --model-set six --selection $Selection --device $Device
+& $RepoPython scripts/run_expanded_cohort.py freeze --model-set six --selection $Selection --device $Device
+& $RepoPython scripts/run_expanded_cohort.py test --model-set six --selection $Selection --device $Device
+& $RepoPython scripts/run_expanded_cohort.py report --model-set six --selection $Selection --table "$RunReports/tables/expanded_cohort_test_comparison_six_models.csv"
+```
+
+### Expanded-cohort hyperparameter search
+
+This stage repeats the primary hyperparameter search on the expanded cohort. It needs the
+completed expanded-cohort run from the previous section. See the
+[search methods](hyperparameter_search.md).
+
+```powershell
+& $RepoPython scripts/search_expanded_hyperparameters.py plan
+& $RepoPython scripts/search_expanded_hyperparameters.py screen --device $Device
+& $RepoPython scripts/search_expanded_hyperparameters.py lock
+& $RepoPython scripts/search_expanded_hyperparameters.py changed
+& $RepoPython scripts/search_expanded_hyperparameters.py fit --device $Device
+& $RepoPython scripts/search_expanded_hyperparameters.py freeze --device $Device
+& $RepoPython scripts/search_expanded_hyperparameters.py test --device $Device
+$LockedRun = "outputs/experiments/robustness/expanded_cohort_six_models"
+& $RepoPython scripts/search_expanded_hyperparameters.py report --locked-output $LockedRun --table "$RunReports/tables/expanded_cohort_hyperparameter_search.csv"
 ```
 
 ### Inactivity horizons
@@ -185,7 +239,8 @@ and the [calibration methods](calibration_analysis.md).
 & $RepoPython scripts/evaluate_label_horizons.py report --selection $Selection --table "$RunReports/tables/label_horizon_test_comparison.csv"
 ```
 
-The three sensitivity experiments fit 48, 40, and 90 physical models, respectively. See the
+No clipping, the six-model expanded cohort, and the inactivity-horizon comparison fit 48,
+64, and 90 physical models, respectively. See the
 [no-clipping](no_clipping_sensitivity.md), [expanded-cohort](expanded_cohort_sensitivity.md), and
 [inactivity-horizon](label_horizon_sensitivity.md) notes for the comparison rules.
 
