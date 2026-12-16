@@ -30,8 +30,9 @@ with one added to the count and the sample size so that it stays above zero.
 
 ## Reproduction
 
-The script reads the saved test predictions and does not fit or score any model. Use the
-completed [primary experiment](primary_experiment.md) from the repository root.
+Use the completed [primary experiment](primary_experiment.md) from the repository root.
+The script audits all 72 frozen result slots and 64 prediction files against the primary
+protocol, validation lock, test sample metadata, and saved metrics before resampling.
 
 ```powershell
 python scripts/significance_tests.py
@@ -40,7 +41,8 @@ python scripts/significance_tests.py
 The [significance table](../reports/tables/primary_test_significance.csv) contains 44 rows:
 32 baseline differences and 12 gap changes. Use `--resamples` and `--seed` to change the
 resample count, which defaults to 2,000, and the seed, which defaults to 4776. The same seed
-reproduces the table exactly.
+reproduces the table exactly. For a separate run, pass its `test` subdirectory with
+`--test-dir`. Use `--protocol` and `--lock` to point to custom protocol and lock files.
 
 ## Findings
 

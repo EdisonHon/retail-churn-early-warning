@@ -3,15 +3,23 @@
 from __future__ import annotations
 
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import numpy as np
 import pandas as pd
 
 from retail_churn.evaluation.metrics import PREDICTION_COLUMNS
 from retail_churn.evaluation.primary_results import summarize_average_precision
+from retail_churn.evaluation.primary_test_audit import audit_primary_test
+from retail_churn.training.primary_protocol import (
+    DEFAULT_PRIMARY_OUTPUT,
+    PrimaryProtocol,
+    load_primary_protocol,
+)
+from retail_churn.training.primary_validation_lock import FROZEN_VALIDATION_FILENAME
 from retail_churn.utils.paths import PROJECT_ROOT
 
-DEFAULT_TEST_DIR = PROJECT_ROOT / "outputs/experiments/primary_60_day/test"
+DEFAULT_TEST_DIR = DEFAULT_PRIMARY_OUTPUT / "test"
 DEFAULT_SIGNIFICANCE_TABLE = PROJECT_ROOT / "reports/tables/primary_test_significance.csv"
 BASELINES = ("logistic_regression", "xgboost")
 FIT_KEYS = ["model", "warning_gap_days", "fitted_seed"]
@@ -192,11 +200,32 @@ def _two_sided_p(difference: pd.Series) -> float:
 
 
 def write_significance_table(
-    test_dir: Path = DEFAULT_TEST_DIR, destination: Path = DEFAULT_SIGNIFICANCE_TABLE, **kwargs: int
+    test_dir: Path = DEFAULT_TEST_DIR,
+    destination: Path = DEFAULT_SIGNIFICANCE_TABLE,
+    *,
+    protocol: PrimaryProtocol | None = None,
+    lock_file: Path | None = None,
+    resamples: int = 2000,
+    seed: int = 4776,
 ) -> Path:
-    """Bootstrap the audited test predictions and publish the contrast table."""
+    """Audit the frozen test run before bootstrapping and publishing AP contrasts."""
+    if test_dir.name != "test":
+        raise ValueError("Use the test subdirectory of the frozen primary experiment output.")
+
+    # 1. Verify the frozen result slots, prediction files, sample metadata, and metrics.
+    output_root = test_dir.parent
+    lock = lock_file if lock_file is not None else output_root / FROZEN_VALIDATION_FILENAME
+    primary = protocol if protocol is not None else load_primary_protocol()
+    audit = audit_primary_test(primary, output_root, lock)
     fits, probabilities, metadata = _load_fits(test_dir)
-    table = bootstrap_comparisons(fits, probabilities, metadata, **kwargs)
+    if len(fits) != audit.prediction_files or not fits["prediction_file"].is_unique:
+        raise ValueError("Expected one unique prediction file per audited physical fit.")
+
+    # 2. Bootstrap the verified predictions and replace the report after the write succeeds.
+    table = bootstrap_comparisons(fits, probabilities, metadata, resamples=resamples, seed=seed)
     destination.parent.mkdir(parents=True, exist_ok=True)
-    table.to_csv(destination, index=False, float_format="%.8f")
+    with TemporaryDirectory(prefix=".significance-report-", dir=destination.parent) as directory:
+        staged = Path(directory) / destination.name
+        table.to_csv(staged, index=False, float_format="%.8f")
+        staged.replace(destination)
     return destination
