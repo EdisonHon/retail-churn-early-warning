@@ -65,9 +65,16 @@ training and validation samples.
 The extension adds GRU and CNN-LSTM, so the expanded-cohort comparison covers the same six
 models as the primary experiment. It refits all six models with the
 [locked primary configurations](../configs/primary_selected.yaml) and the same seeds, which
-gives 64 physical fits and 72 reporting slots. The code now defines the experiment with six
-models and writes the [six-model table](../reports/tables/expanded_cohort_test_comparison_six_models.csv).
-The original four-model outputs and table above are unchanged.
+gives 64 physical fits and 72 reporting slots. Pass the model set on each experiment command.
+Both model sets use the same prepared inputs.
+
+```powershell
+python scripts/run_expanded_cohort.py report --model-set six
+```
+
+This command audits the saved six-model run in
+`outputs/experiments/robustness/expanded_cohort_six_models/` and regenerates the
+[six-model table](../reports/tables/expanded_cohort_test_comparison_six_models.csv).
 
 The published six-model fits were trained on a Google Colab GPU rather than the RTX 4080
 SUPER used for the other experiments, so the four repeated models differ slightly from the

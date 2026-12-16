@@ -1,4 +1,4 @@
-"""Define the six-model expanded-cohort experiment on the fixed offline split."""
+"""Define both expanded-cohort experiments on the fixed offline split."""
 
 from __future__ import annotations
 
@@ -16,7 +16,8 @@ from retail_churn.training.primary_protocol import PrimaryProtocol
 from retail_churn.training.primary_validation_lock import freeze_validation_runs
 from retail_churn.utils.paths import PROJECT_ROOT
 
-EXPANDED_MODELS = (
+EXPANDED_MODELS = ("logistic_regression", "xgboost", "lstm", "attention_lstm")
+EXPANDED_SIX_MODELS = (
     "logistic_regression",
     "xgboost",
     "lstm",
@@ -25,10 +26,15 @@ EXPANDED_MODELS = (
     "attention_lstm",
 )
 DEFAULT_EXPANDED_OUTPUT = PROJECT_ROOT / "outputs/experiments/robustness/expanded_cohort"
+EXPANDED_SIX_OUTPUT = DEFAULT_EXPANDED_OUTPUT.with_name("expanded_cohort_six_models")
 
 
 def expanded_cohort_protocol(
-    primary: PrimaryProtocol, selection: dict[str, Any], inputs_root: Path
+    primary: PrimaryProtocol,
+    selection: dict[str, Any],
+    inputs_root: Path,
+    *,
+    models: tuple[str, ...] = EXPANDED_MODELS,
 ) -> PrimaryProtocol:
     """Combine the approved cohort split with the unchanged primary model choices."""
     if primary.weekly_variant != "standard" or selection["primary_protocol"] != primary.fingerprint:
@@ -46,7 +52,7 @@ def expanded_cohort_protocol(
         data_config_hash=receipt["data_config_sha256"],
         splits=counts,
         model_candidates={
-            name: [selection["models"][name]["model_config"]] for name in EXPANDED_MODELS
+            name: [selection["models"][name]["model_config"]] for name in models
         },
     )
 

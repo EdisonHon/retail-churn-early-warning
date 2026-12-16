@@ -167,12 +167,15 @@ the [calibration methods](calibration_analysis.md), and the
 
 ### Expanded cohort
 
+The default commands select the original four-model run. Use the following commands
+for the six-model extension. Both runs share the prepared expanded-cohort inputs.
+
 ```powershell
 & $RepoPython scripts/run_expanded_cohort.py build
-& $RepoPython scripts/run_expanded_cohort.py fit --selection $Selection --device $Device
-& $RepoPython scripts/run_expanded_cohort.py freeze --selection $Selection --device $Device
-& $RepoPython scripts/run_expanded_cohort.py test --selection $Selection --device $Device
-& $RepoPython scripts/run_expanded_cohort.py report --selection $Selection --table "$RunReports/tables/expanded_cohort_test_comparison_six_models.csv"
+& $RepoPython scripts/run_expanded_cohort.py fit --model-set six --selection $Selection --device $Device
+& $RepoPython scripts/run_expanded_cohort.py freeze --model-set six --selection $Selection --device $Device
+& $RepoPython scripts/run_expanded_cohort.py test --model-set six --selection $Selection --device $Device
+& $RepoPython scripts/run_expanded_cohort.py report --model-set six --selection $Selection --table "$RunReports/tables/expanded_cohort_test_comparison_six_models.csv"
 ```
 
 ### Expanded-cohort hyperparameter search
