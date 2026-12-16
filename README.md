@@ -61,7 +61,7 @@ The [reproduction guide](docs/reproduction.md) covers installation, dataset prep
 a small validation run, the full primary experiment, and every follow-up analysis. It also shows
 how to keep a fresh run's configuration lock and regenerated results under `outputs/`.
 The [primary protocol](docs/primary_experiment.md) describes the search grid, seeds, and test audit.
-To run the extended analyses on a hosted GPU instead, use the
+To verify the saved extended results in Colab or rerun the fits on a hosted GPU, use the
 [Colab notebook](notebooks/retail_churn_colab.ipynb) described in the [notebooks readme](notebooks/README.md).
 
 ## Repository layout

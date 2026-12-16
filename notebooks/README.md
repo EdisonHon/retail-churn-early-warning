@@ -1,21 +1,30 @@
 # Notebooks
 
-Notebooks are reserved for exploratory analysis and presentation. Reusable logic belongs in
-`src/retail_churn`, and notebooks should call that package instead of duplicating pipelines.
+Reusable experiment logic lives in `src/retail_churn`. The notebook calls the same
+scripts as the [local reproduction guide](../docs/reproduction.md).
 
 ## Colab reproduction notebook
 
-`retail_churn_colab.ipynb` runs the extended analyses on a GPU without a local setup. It
-clones the repository, downloads and verifies the reproducibility package, and then runs
-these stages, each with its own switch in the settings cell.
+Open [retail_churn_colab.ipynb](retail_churn_colab.ipynb) and run it from the top.
+For the private course repository, add `GITHUB_TOKEN` in Colab Secrets. Select only
+`EdisonHon/retail-churn-early-warning` and grant **Contents: Read**. Then enable notebook
+access to the secret.
 
-| Step | Stage | Method note |
-|---|---|---|
-| 7 | Expanded cohort with all six models | [Expanded-cohort sensitivity](../docs/expanded_cohort_sensitivity.md) |
-| 8 | Hyperparameter search on the expanded cohort | [Hyperparameter search](../docs/hyperparameter_search.md) |
-| 9 | Customer-cluster bootstrap of the primary contrasts | [Significance](../docs/significance_analysis.md) |
+The notebook downloads a source snapshot pinned to commit `c08cf20`, together with
+the [extended results Release](https://github.com/EdisonHon/retail-churn-early-warning/releases/tag/extended-analyses-c530802).
+It checks the ZIP against the uploaded SHA-256, verifies each data and experiment file against the manifest,
+and opens a fresh source directory for each session. Cached ZIPs are keyed by Release
+tag and checksum.
 
-Stages 7 and 8 fit models and can take an hour on a hosted GPU. The notebook writes its
-tables under `reports/tables/` and downloads them with the fitted models as one ZIP at the
-last step. It never pushes to GitHub. See the [reproduction guide](../docs/reproduction.md)
-for running the same commands locally.
+| Result | Default action |
+|---|---|
+| Primary customer bootstrap | Audit the frozen primary predictions and recreate the significance table. |
+| Expanded cohort, six models | Audit the saved six-model results and recreate the comparison table. |
+| Expanded-cohort hyperparameter search | Set `SCREENING_SUMMARY` to the original `screening_scores.yaml` to recreate the full tuning table. The Release contains the saved test results and omits the original screening records. |
+
+The default uses saved results and works with a CPU runtime. Use a GPU runtime and enable
+`RUN_TRAINING` to run both expanded-cohort experiments from scratch. The optional run
+writes to its own output directory, and the ZIP includes its fitted artifacts and the
+portable screening scores. Each execution produces a separate results ZIP with the
+generated tables and their source information. Enable `SAVE_TO_DRIVE` to save it to
+Google Drive.
