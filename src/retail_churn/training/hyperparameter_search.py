@@ -4,24 +4,26 @@ from __future__ import annotations
 
 from dataclasses import replace
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any
 
 import pandas as pd
+import yaml
 
 from retail_churn.data.expanded_cohort import DEFAULT_EXPANDED_INPUTS, read_expanded_dataset
 from retail_churn.evaluation.primary_test import evaluate_frozen_primary
+from retail_churn.evaluation.primary_test_audit import audit_primary_test
 from retail_churn.training.primary_final_validation import (
     FinalValidationRun,
-    read_locked_selection,
+    locked_model_runs,
     run_final_validation,
 )
 from retail_churn.training.primary_protocol import PrimaryProtocol
-from retail_churn.training.primary_screening import (
-    read_primary_validation,
-    run_primary_screening,
-)
+from retail_churn.training.primary_screening import run_primary_screening
 from retail_churn.training.primary_selection import (
-    select_primary_configurations,
+    ScreeningScores,
+    collect_screening_scores,
+    select_configurations_from_scores,
     write_primary_selection,
 )
 from retail_churn.training.primary_validation_lock import (
@@ -31,9 +33,9 @@ from retail_churn.training.primary_validation_lock import (
 from retail_churn.utils.paths import PROJECT_ROOT
 
 DEFAULT_SEARCH_OUTPUT = PROJECT_ROOT / "outputs/experiments/robustness/expanded_cohort_search"
-DEFAULT_LOCKED_OUTPUT = PROJECT_ROOT / "outputs/experiments/robustness/expanded_cohort_six_models"
 DEFAULT_SEARCH_TABLE = PROJECT_ROOT / "reports/tables/expanded_cohort_hyperparameter_search.csv"
 SELECTION_FILENAME = "searched_selection.yaml"
+SCREENING_SUMMARY_FILENAME = "screening_scores.yaml"
 FIT_KEYS = ["model", "warning_gap_days"]
 
 
@@ -53,6 +55,63 @@ def expanded_search_protocol(
         data_config_hash=receipt["data_config_sha256"],
         splits=counts,
     )
+
+
+def _read_screening_scores(
+    search: PrimaryProtocol, output_root: Path, summary: Path
+) -> ScreeningScores:
+    """Read a portable summary or the original screening validation records."""
+    if summary.is_file():
+        receipt = yaml.safe_load(summary.read_text(encoding="utf-8"))
+        if (
+            not isinstance(receipt, dict)
+            or receipt.get("primary_protocol") != search.fingerprint
+            or receipt.get("screening_seed") != search.screening_seed
+        ):
+            raise ValueError("Screening summary does not match the expanded search protocol.")
+        scores = receipt.get("validation_average_precision")
+        if not isinstance(scores, dict):
+            raise ValueError("Screening summary must contain validation AP scores.")
+        return scores
+    try:
+        return collect_screening_scores(search, output_root, require_fit_artifacts=False)
+    except FileNotFoundError as error:
+        raise ValueError(
+            f"Original screening scores are missing. Provide {summary} "
+            "or the run_config.json and validation_metrics.json files for all screening fits."
+        ) from error
+
+
+def _write_screening_summary(
+    search: PrimaryProtocol, scores: ScreeningScores, summary: Path
+) -> Path:
+    """Save the original full-precision validation scores with their protocol and seed."""
+    receipt = {
+        "primary_protocol": search.fingerprint,
+        "screening_seed": search.screening_seed,
+        "validation_average_precision": scores,
+    }
+    content = yaml.safe_dump(receipt, sort_keys=False)
+    summary.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        with summary.open("x", encoding="utf-8") as handle:
+            handle.write(content)
+    except FileExistsError:
+        if yaml.safe_load(summary.read_text(encoding="utf-8")) != receipt:
+            raise FileExistsError(f"A different screening summary exists at {summary}.") from None
+    return summary
+
+
+def _changed_models(
+    search: PrimaryProtocol, selection: dict[str, Any], locked_selection: dict[str, Any]
+) -> list[str]:
+    """List the models whose selected configurations require separate test results."""
+    return [
+        model
+        for model in search.model_candidates
+        if selection["models"][model]["model_config"]
+        != locked_selection["models"][model]["model_config"]
+    ]
 
 
 def locked_candidate(protocol: PrimaryProtocol, model: str, model_config: dict[str, Any]) -> int:
@@ -83,13 +142,8 @@ def refit_runs(protocol: PrimaryProtocol) -> list[FinalValidationRun]:
     The screening fits record the full-grid protocol, so the winners are fitted again
     under the locked protocol instead of being reused.
     """
-    return [
-        FinalValidationRun(model, gap, seed, configs[0])
-        for model, configs in protocol.model_candidates.items()
-        for gap in protocol.gaps
-        for seed in protocol.seeds
-        if model != "logistic_regression" or seed == protocol.screening_seed
-    ]
+    return locked_model_runs(protocol)
+
 
 
 def freeze_searched(
@@ -120,38 +174,28 @@ def compare_hyperparameter_search(
     locked_selection: dict[str, Any],
     search_output: Path,
     locked_output: Path,
+    validation_scores: ScreeningScores,
 ) -> pd.DataFrame:
     """Compare the searched and locked configurations on validation and test data."""
-    changed = [
-        model
-        for model in search.model_candidates
-        if selection["models"][model]["model_config"]
-        != locked_selection["models"][model]["model_config"]
-    ]
+    changed = _changed_models(search, selection, locked_selection)
     locked_ap = _test_ap(locked_output / "test", list(search.model_candidates))
     searched_ap = _test_ap(search_output / "test", changed) if changed else None
 
     rows = []
     for model in search.model_candidates:
-        locked_index = locked_candidate(search, model, locked_selection["models"][model]["model_config"])
+        locked_index = locked_candidate(
+            search, model, locked_selection["models"][model]["model_config"]
+        )
         searched_index = selection["models"][model]["candidate"]
-        validation = {locked_index: {}, searched_index: {}}
-        for job in search.screening_runs():
-            if job.model == model and job.candidate in validation:
-                _, metrics = read_primary_validation(
-                    search_output / job.relative_path,
-                    search,
-                    model=model,
-                    gap=job.gap,
-                    fitted_seed=job.seed,
-                )
-                validation[job.candidate][job.gap] = float(metrics["average_precision"])
+        validation = validation_scores[model]
         for gap in search.gaps:
-            searched = (
-                searched_ap.loc[(model, gap)]
-                if searched_ap is not None and (model, gap) in searched_ap.index
-                else locked_ap.loc[(model, gap)]
-            )
+            locked = locked_ap.loc[(model, gap)]
+            if model in changed:
+                if searched_ap is None or (model, gap) not in searched_ap.index:
+                    raise ValueError(f"Missing searched test AP for {model} at gap {gap}.")
+                searched = searched_ap.loc[(model, gap)]
+            else:
+                searched = locked
             rows.append(
                 {
                     "model": model,
@@ -161,9 +205,9 @@ def compare_hyperparameter_search(
                     "configuration_changed": model in changed,
                     "locked_mean_validation_ap": pd.Series(validation[locked_index]).mean(),
                     "searched_mean_validation_ap": pd.Series(validation[searched_index]).mean(),
-                    "locked_mean_test_ap": locked_ap.loc[(model, gap)],
+                    "locked_mean_test_ap": locked,
                     "searched_mean_test_ap": searched,
-                    "test_ap_change": searched - locked_ap.loc[(model, gap)],
+                    "test_ap_change": searched - locked,
                 }
             )
     table = pd.DataFrame(rows)
@@ -179,28 +223,29 @@ def write_search_table(
     locked_selection: dict[str, Any],
     search_output: Path,
     locked_output: Path,
+    validation_scores: ScreeningScores,
     destination: Path = DEFAULT_SEARCH_TABLE,
 ) -> pd.DataFrame:
-    """Audit the searched test run when models changed and publish the comparison."""
-    changed = [
-        model
-        for model in search.model_candidates
-        if selection["models"][model]["model_config"]
-        != locked_selection["models"][model]["model_config"]
-    ]
+    """Audit both test inputs on the same cohort and publish the comparison."""
+    if search_output.resolve() == locked_output.resolve():
+        raise ValueError("Use separate directories for the locked and searched test runs.")
+    locked_protocol = searched_protocol(search, locked_selection, list(search.model_candidates))
+    audit_primary_test(locked_protocol, locked_output, locked_output / FROZEN_VALIDATION_FILENAME)
+    changed = _changed_models(search, selection, locked_selection)
     if changed:
-        from retail_churn.evaluation.primary_test_audit import audit_primary_test
-
         audit_primary_test(
             searched_protocol(search, selection, changed),
             search_output,
             search_output / FROZEN_VALIDATION_FILENAME,
         )
     table = compare_hyperparameter_search(
-        search, selection, locked_selection, search_output, locked_output
+        search, selection, locked_selection, search_output, locked_output, validation_scores
     )
     destination.parent.mkdir(parents=True, exist_ok=True)
-    table.to_csv(destination, index=False, float_format="%.8f")
+    with TemporaryDirectory(prefix=".search-report-", dir=destination.parent) as directory:
+        staged = Path(directory) / destination.name
+        table.to_csv(staged, index=False, float_format="%.8f")
+        staged.replace(destination)
     return table
 
 
@@ -210,7 +255,8 @@ def run_search(
     locked_selection: dict[str, Any],
     *,
     output_root: Path = DEFAULT_SEARCH_OUTPUT,
-    locked_output: Path = DEFAULT_LOCKED_OUTPUT,
+    locked_output: Path | None = None,
+    screening_summary: Path | None = None,
     table: Path = DEFAULT_SEARCH_TABLE,
     device: str = "auto",
 ) -> Any:
@@ -221,33 +267,46 @@ def run_search(
         return search.screening_runs()
     if action == "screen":
         return run_primary_screening(search, search.screening_runs(), output_root, device=device)
-    if action == "lock":
-        selection = select_primary_configurations(search, output_root)
-        write_primary_selection(selection, selection_file)
-        return selection
-    selection = read_locked_selection(search, output_root, selection_file)
-    models = [
-        model
-        for model in search.model_candidates
-        if selection["models"][model]["model_config"]
-        != locked_selection["models"][model]["model_config"]
-    ]
-    fitted = searched_protocol(search, selection, models)
+    summary = screening_summary or output_root / SCREENING_SUMMARY_FILENAME
+    if action in ("lock", "export-screening"):
+        scores = collect_screening_scores(
+            search, output_root, require_fit_artifacts=action == "lock"
+        )
+        selection = select_configurations_from_scores(search, scores)
+        if action == "lock":
+            write_primary_selection(selection, selection_file)
+        elif selection_file.exists():
+            recorded = yaml.safe_load(selection_file.read_text(encoding="utf-8"))
+            if selection != recorded:
+                raise ValueError("Original screening scores do not match the saved selection.")
+        _write_screening_summary(search, scores, summary)
+        return selection if action == "lock" else summary
+
+    if screening_summary is not None and not summary.is_file():
+        raise ValueError(f"Original screening scores are missing at {summary}.")
+    scores = _read_screening_scores(search, output_root, summary)
+    selection = select_configurations_from_scores(search, scores)
+    if selection != yaml.safe_load(selection_file.read_text(encoding="utf-8")):
+        raise ValueError("The saved selection does not match the expanded screening scores.")
+    models = _changed_models(search, selection, locked_selection)
+    if action == "report":
+        if locked_output is None:
+            raise ValueError("Specify the locked test run directory with --locked-output.")
+        return write_search_table(
+            search, selection, locked_selection, output_root, locked_output, scores, table
+        )
     if action == "changed":
         return models
+    fitted = searched_protocol(search, selection, models)
     if action == "fit":
         if not models:
             return 0
         return run_final_validation(fitted, refit_runs(fitted), output_root, device=device)
-    if not models:
-        raise ValueError("Every searched winner equals the locked configuration; nothing to freeze.")
+    if action in ("freeze", "test") and not models:
+        return "All searched winners use the locked configurations. Reuse the locked test results."
     lock = output_root / FROZEN_VALIDATION_FILENAME
     if action == "freeze":
         return freeze_searched(fitted, output_root, device=device)
     if action == "test":
         return evaluate_frozen_primary(fitted, output_root, lock, device=device)
-    if action == "report":
-        return write_search_table(
-            search, selection, locked_selection, output_root, locked_output, table
-        )
     raise ValueError(f"Unknown action: {action}")

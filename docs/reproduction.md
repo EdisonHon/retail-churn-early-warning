@@ -192,7 +192,8 @@ completed expanded-cohort run from the previous section. See the
 & $RepoPython scripts/search_expanded_hyperparameters.py fit --device $Device
 & $RepoPython scripts/search_expanded_hyperparameters.py freeze --device $Device
 & $RepoPython scripts/search_expanded_hyperparameters.py test --device $Device
-& $RepoPython scripts/search_expanded_hyperparameters.py report --table "$RunReports/tables/expanded_cohort_hyperparameter_search.csv"
+$LockedRun = "outputs/experiments/robustness/expanded_cohort_six_models"
+& $RepoPython scripts/search_expanded_hyperparameters.py report --locked-output $LockedRun --table "$RunReports/tables/expanded_cohort_hyperparameter_search.csv"
 ```
 
 ### Inactivity horizons

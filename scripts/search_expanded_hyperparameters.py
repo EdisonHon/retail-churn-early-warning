@@ -9,7 +9,6 @@ from pathlib import Path
 import yaml
 
 from retail_churn.training.hyperparameter_search import (
-    DEFAULT_LOCKED_OUTPUT,
     DEFAULT_SEARCH_OUTPUT,
     DEFAULT_SEARCH_TABLE,
     run_search,
@@ -17,7 +16,9 @@ from retail_churn.training.hyperparameter_search import (
 from retail_churn.training.primary_protocol import DEFAULT_PROTOCOL, load_primary_protocol
 from retail_churn.training.primary_selection import DEFAULT_SELECTION
 
-ACTIONS = ("plan", "screen", "lock", "changed", "fit", "freeze", "test", "report")
+ACTIONS = (
+    "plan", "screen", "lock", "export-screening", "changed", "fit", "freeze", "test", "report",
+)
 
 
 def main() -> None:
@@ -30,12 +31,18 @@ def main() -> None:
     parser.add_argument(
         "--locked-output",
         type=Path,
-        default=DEFAULT_LOCKED_OUTPUT,
         help="Output of the six-model expanded-cohort run with the locked configurations.",
+    )
+    parser.add_argument(
+        "--screening-summary",
+        type=Path,
+        help="Path to screening_scores.yaml (default: inside the output root).",
     )
     parser.add_argument("--table", type=Path, default=DEFAULT_SEARCH_TABLE)
     parser.add_argument("--device", choices=("auto", "cpu", "cuda"), default="auto")
     args = parser.parse_args()
+    if args.action == "report" and args.locked_output is None:
+        parser.error("report requires --locked-output to identify the locked comparison run.")
     logging.basicConfig(level=logging.INFO, format="%(message)s")
 
     primary = load_primary_protocol(args.protocol)
@@ -48,6 +55,7 @@ def main() -> None:
         locked,
         output_root=args.output_root,
         locked_output=args.locked_output,
+        screening_summary=args.screening_summary,
         table=args.table,
         device=args.device,
     )

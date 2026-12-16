@@ -24,7 +24,8 @@ def test_primary_selection_averages_all_gaps_and_uses_the_approved_tie_break(
             3: (0.5, 0.3, 0.5, 0.3),
             4: (0.1, 0.1, 0.1, 0.1),
         }
-        return {}, {"average_precision": scores[job.candidate][protocol.gaps.index(job.gap)]}
+        config = {"model_config": job.model_config}
+        return config, {"average_precision": scores[job.candidate][protocol.gaps.index(job.gap)]}
 
     monkeypatch.setattr(
         primary_selection, "screening_status", lambda *_args: {"pending": [], "conflict": []}

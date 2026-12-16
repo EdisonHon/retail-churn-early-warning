@@ -44,15 +44,35 @@ python scripts/search_expanded_hyperparameters.py changed
 python scripts/search_expanded_hyperparameters.py fit --device cuda
 python scripts/search_expanded_hyperparameters.py freeze --device cuda
 python scripts/search_expanded_hyperparameters.py test --device cuda
-python scripts/search_expanded_hyperparameters.py report
+python scripts/search_expanded_hyperparameters.py report --locked-output outputs/experiments/robustness/expanded_cohort_six_models
 ```
 
-Pass `--locked-output` when the six-model run is not under
-`outputs/experiments/robustness/expanded_cohort_six_models`, for example in the Colab
-notebook. The `changed` step lists the models that selected a different configuration. Skip
-`freeze` and `test` when it lists none. The screening and fitting steps resume and skip
-completed runs with matching settings. Artifacts are stored under
-`outputs/experiments/robustness/expanded_cohort_search/`.
+Use `--locked-output` to identify the six-model run used as the comparison. The
+`changed` step lists the models that selected a different configuration. The
+report reuses the locked results for every model that selected the same configuration.
+The screening and fitting steps can resume from completed runs with matching settings.
+Artifacts are stored under `outputs/experiments/robustness/expanded_cohort_search/`.
+
+### Verify the published table with saved results
+
+The published comparison uses the second six-model run. The search lock step saves
+`screening_scores.yaml` with all 96 full-precision validation AP values. The
+`export-screening` command also creates this file from the original `run_config.json`
+and `validation_metrics.json` pairs in the screening directory. It needs the validation
+records for all four gaps, four candidates, and six models at seed 4776.
+
+```powershell
+python scripts/search_expanded_hyperparameters.py export-screening --screening-summary screening_scores.yaml
+```
+
+The extended Release at `c530802` contains the frozen validation and test results but
+omits the search screening records. Obtain `screening_scores.yaml` from the original
+Colab run before using the following command to recreate the full table.
+
+```powershell
+$LockedRun = "outputs/experiments/robustness/expanded_cohort_six_models_v2"
+python scripts/search_expanded_hyperparameters.py report --locked-output $LockedRun --screening-summary screening_scores.yaml
+```
 
 ## Findings
 
@@ -88,8 +108,8 @@ Repeating the search did not change the conclusions of the expanded-cohort compa
 
 The locked test AP in the table comes from a second six-model expanded-cohort run on the same
 Colab GPU. It differs from the published [six-model table](expanded_cohort_sensitivity.md) by
-at most 0.0017 AP, because the fits were repeated. Both columns of the search table come from
-the same run, so their comparison is paired.
+at most 0.0017 AP because the fits were repeated. The locked and searched fits use the same
+test samples and reporting seeds. The report audits both sets of predictions.
 
 The search covers the expanded cohort only. The inactivity-horizon comparison still uses the
 configurations locked in the primary experiment.
