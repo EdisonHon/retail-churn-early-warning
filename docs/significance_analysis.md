@@ -3,8 +3,8 @@
 The analysis uses the saved [primary test predictions](primary_experiment.md#held-out-test-and-reporting)
 for six models, four warning gaps, and 64 physical fits. Each gap has 6,927 matched test
 samples for 1,143 customers. The seed standard deviations in the primary tables describe
-variation from random initialization only. This analysis describes sampling variation in the
-test customers.
+variation across fits. The customer bootstrap estimates how AP contrasts vary with the sampled
+test customers, conditional on the fitted models and the observed test weeks.
 
 ## Method
 
@@ -25,8 +25,9 @@ For each sequence model, the analysis reports two kinds of contrast.
   zero.
 
 Each contrast has the observed value on the original test set, the mean over resamples, a 95%
-percentile interval, and a two-sided p-value. The p-value is twice the smaller tail share,
-with one added to the count and the sample size so that it stays above zero.
+percentile interval, and a two-sided bootstrap p-value. The p-value is twice the smaller
+tail share, with one added to both the count and the sample size. We report unadjusted
+intervals and p-values for individual contrasts as an exploratory analysis across 44 comparisons.
 
 ## Reproduction
 
@@ -66,13 +67,11 @@ against Logistic Regression excludes zero, with a difference of 0.0366 and a p-v
 0.0260. The interval for Attention-LSTM against XGBoost at 14 days has a lower bound of
 -0.0004.
 
-No gap change is distinguishable from zero. The observed changes range from -0.0092 to
-0.0059, and their intervals range from about -0.033 to 0.027, with p-values from 0.0960 to
-0.9875. The analysis therefore finds no detectable loss from warning up to 30 days earlier. It
-also cannot exclude a loss of about 0.03 AP for an individual sequence model.
+All 12 sequence-model AP changes from gap zero have intervals that include zero. The
+observed changes range from -0.0092 to 0.0060. Across these contrasts, the lowest interval
+endpoint is -0.033 and the highest is 0.027. The results are consistent with losses of
+about 0.03 AP for some sequence models at earlier gaps.
 
-The customer-level intervals are wider than the seed standard deviations of 0.001 to 0.013 in
-the primary table. Sampling variation in the test customers, rather than random
-initialization, limits the precision of the model comparison. The analysis covers contrasts
-with the two baselines and changes across gaps. It does not test differences among the four
-sequence models, whose mean AP values differ by less than 0.013 within each gap.
+The customer-level intervals span a wider range than the reported seed standard deviations
+of 0.001 to 0.013. Bootstrap comparisons cover the two baselines and each sequence model's
+own changes across gaps. The relative ranks of the four sequence models are point estimates.

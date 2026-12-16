@@ -90,13 +90,12 @@ their locked configuration and four selected a different candidate.
 
 Repeating the search did not change the conclusions of the expanded-cohort comparison.
 
-- **The sequence-model advantage is not a tuning artifact.** XGBoost selected the same
-  configuration that was locked in the primary experiment, so its lower AP on the expanded
-  cohort persists under its own validation choice. Under the searched configurations, all
-  four sequence models still scored higher test AP than both baselines at every gap. The
-  lowest sequence-model mean test AP was 0.6268 and the highest baseline was 0.6078.
-- **Test AP changed little.** The largest change was +0.0035 for GRU at 30 days. No test AP
-  change exceeded 0.0035 in either direction.
+- **The sequence-model advantage persisted across the tested configurations.** XGBoost
+  selected the primary configuration again. Under expanded-cohort validation selection,
+  all four sequence models still scored higher test AP than both baselines at every gap.
+  The lowest sequence-model mean test AP was 0.6268 and the highest baseline was 0.6078.
+- **Test AP changed little.** The largest change in absolute terms was an increase of
+  about 0.0035 AP for GRU at 30 days.
 - **Ranks among the sequence models moved slightly.** Under the locked configurations, GRU
   had the highest test AP at 0 days and Attention-LSTM at the other gaps. Under the searched
   configurations, Attention-LSTM had the highest test AP at all four gaps, and its AP is the

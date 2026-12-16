@@ -14,7 +14,7 @@ be defined as a period without purchases. We treat it as **future purchase inact
 ask two things: whether inactivity can be predicted, and how early a useful warning can be
 issued.
 
-We use the public UCI Online Retail II transaction dataset [1]. For a weekly prediction date
+We use the public UCI Online Retail II transaction dataset [1]. For a weekly target start
 `T`, a customer is labeled inactive when no valid purchase occurs in the fixed 60-day target
 window `[T, T+59]`. A warning gap `g ∈ {0, 7, 14, 30}` moves the model's information cutoff
 `g` days earlier, to the 90-day observation window `[T-g-90, T-g-1]`. The target window and the
@@ -28,13 +28,14 @@ The report answers three questions from the proposal.
 2. Which architecture is most robust as the warning gap increases?
 3. Does attention give a useful temporal interpretation for sparse retail histories?
 
-**Summary of findings.** All four sequence models scored higher average precision (AP) than
-both baselines at every gap. The advantage is clear at a 30-day gap, where it is 0.032 to
-0.041 AP over logistic regression, but at gaps of 0, 7, and 14 days a customer-level bootstrap
-cannot separate the sequence models from the baselines with confidence. Performance changed
-little across gaps: no model's AP change from gap zero was statistically distinguishable from
-no change. Attention concentrated on the most recent observation bins, and removing the
-highest-weighted bin changed predictions by 6.5 to 7.6 percentage points.
+**Summary of findings.** All four sequence models had higher mean average precision (AP)
+than both baselines at every gap. At 30 days, the eight differences ranged from 0.032 to
+0.054 AP, with individual, unadjusted 95% bootstrap intervals above zero. At 14 days only
+Attention-LSTM versus Logistic Regression had an interval above zero. At 0 and 7 days all
+baseline comparisons included zero. Every interval for a sequence model's AP change from
+gap zero also included zero. Attention concentrated on the most recent observation bins,
+and removing the highest-weighted state changed predicted inactivity probabilities by
+6.5 to 7.6 percentage points on average.
 
 ## 2. Related Work
 
@@ -82,10 +83,11 @@ the last purchase (capped at 365). Weeks without purchases are real time steps.
 The tabular baselines receive 15 RFM and trend features computed from the same observation
 window.
 
-Heavy-tailed quantity, revenue, product-variety, and return features are clipped at the
-training-set 99.9th percentile and log-transformed, and all eight sequence features are
-standardized. Every parameter is fitted on training rows only. The tabular features are only
-standardized; they are not clipped or log-transformed.
+For each gap, sequence preprocessing fits 99.9th-percentile caps for product-day variety,
+quantity, revenue, and return value on the training rows. It applies `log1p` to the seven
+count and value features and standardizes all eight sequence features using training
+statistics. Logistic Regression fits a standardizer on the RFM and trend features.
+XGBoost uses those features in their original units.
 
 ## 4. Models
 
@@ -105,28 +107,30 @@ sequence models are unweighted.
 
 ## 5. Evaluation Protocol
 
-The split is chronological. A 60-day label needs eight unused weekly anchors at each boundary,
-so 16 of the 80 anchors are purged: 45 target weeks are used for training, 10 for validation,
-and the final 9 for testing. The test set has 6,927 customer-target pairs per gap, with 1,677
+The chronological split purges eight weekly anchors at each boundary to keep adjacent
+60-day label windows disjoint. It uses 45 target weeks for training, 10 for validation,
+and 9 for testing. The test set has 6,927 customer-target pairs per gap, with 1,677
 positives (24.21%). The no-skill AP on the test period is 0.2421.
 
 Hyperparameters and decision thresholds were selected on validation data. Checkpoints and
 thresholds were then frozen, with recorded checksums, before the test set was scored once.
-Sequence models were fitted with three seeds (4776, 4777, and 4778); logistic regression is
-deterministic and fitted once.
+XGBoost and the four sequence models use seeds 4776, 4777, and 4778 at every gap.
+Logistic Regression has one deterministic fit per gap.
 
-AP is the primary metric because class prevalence changes over time. We also report ROC-AUC,
+AP is the primary metric for ranking inactive customers under class imbalance. The
+positive rate provides the no-skill AP reference for each evaluation cohort. We also report ROC-AUC,
 precision, recall, F1, Brier score, and recall within a weekly alert budget of 5% and 10%.
 
 ### Uncertainty
 
-Three seeds describe variation from random initialization only. They do not describe sampling
-variation in the test customers. We therefore added a customer-level bootstrap. Each of 2,000
-resamples draws the 1,143 test customers with replacement and keeps every target week of each
-drawn customer. This respects the correlation between a customer's overlapping 60-day labels.
-The same draw is applied to every model and gap, so contrasts stay paired. We report 95%
-percentile intervals and two-sided p-values for each sequence model's AP difference against
-both baselines and for its AP change from gap zero.
+The seed standard deviations describe variation across fits. To estimate variation across
+test customers with the fits and test weeks held fixed, we use 2,000 bootstrap resamples.
+Each draw samples the 1,143 customers with replacement and keeps every target week of
+each sampled customer, preserving the dependence between a customer's overlapping labels.
+The same draw is applied to all models and gaps. We report 95% percentile intervals and
+two-sided bootstrap p-values for 32 sequence-versus-baseline comparisons and 12
+within-sequence-model changes from gap zero. These are exploratory, individual contrasts
+with unadjusted intervals and p-values.
 
 ## 6. Primary Results
 
@@ -158,27 +162,24 @@ ahead at 30 days (0.2212 against 0.2194).
 
 ### 6.2 Statistical uncertainty
 
-The customer-level bootstrap changes how these results should be read.
+The paired customer bootstrap estimates uncertainty in the observed AP differences.
 
 | Contrast | Gaps where the 95% interval excludes zero |
 |---|---|
 | Attention-LSTM minus Logistic Regression | 14 and 30 days |
 | Attention-LSTM minus XGBoost | 30 days |
 | GRU, CNN-LSTM, LSTM minus either baseline | 30 days only |
-| Any model's AP change from gap zero | None |
+| Each sequence model's AP change from gap zero | None |
 
-- **At 30 days** the advantage is reliable. Every sequence model beats both baselines, with
-  intervals from 0.0024 to 0.0207 AP above zero and p-values between 0.001 and 0.036.
-- **At 0 and 7 days** no sequence model is distinguishable from either baseline. Intervals are
-  about ±0.03 AP around differences of 0.011 to 0.029.
-- **At 14 days** only Attention-LSTM against Logistic Regression excludes zero.
-- **Across gaps** every AP change from gap zero has an interval that spans roughly −0.03 to
-  +0.02. The study therefore finds no detectable loss from warning up to 30 days earlier. It
-  also cannot rule out a loss of about 0.03 AP for an individual model.
+- **At 30 days**, all eight intervals are above zero. The lower endpoints range from
+  0.0024 to 0.0207 AP, and the unadjusted p-values range from 0.001 to 0.036.
+- **At 0 and 7 days**, all eight comparisons at each gap have intervals that include zero.
+- **At 14 days**, only Attention-LSTM against Logistic Regression has an interval above zero.
+- **Across gaps**, all 12 within-sequence-model intervals include zero. The lowest endpoint
+  across those intervals is −0.033 AP, and the highest is +0.027 AP.
 
-The seed standard deviations in the main table (0.001 to 0.013) are much smaller than these
-intervals. Variation between test customers, not between random seeds, limits the precision of
-the comparison.
+Customer-level intervals span a wider range than the reported across-seed standard
+deviations of 0.001 to 0.013 AP.
 
 ### 6.3 Calibration
 
@@ -234,9 +235,10 @@ Mean AP on the full expanded test set:
 | XGBoost | 0.6074 | 0.6078 | 0.6068 | 0.6050 |
 | Logistic Regression | 0.6043 | 0.6033 | 0.6005 | 0.5972 |
 
-AP is higher for every model because inactivity is more common in this cohort (42.22% of the
-expanded test rows against 24.21%). On the original established customers, training on the
-expanded cohort raised the mean AP of all four sequence models at every gap.
+Every model's full-cohort AP is higher on the expanded test set, which has a higher
+positive rate (42.22% versus 24.21%). The paired comparison below holds the test samples
+and their positive rate fixed. On those established customers, training with the expanded
+cohort raised mean AP for all four sequence models at every gap.
 
 | Model | Mean AP change on established customers, across gaps |
 |---|---|
@@ -247,14 +249,14 @@ expanded cohort raised the mean AP of all four sequence models at every gap.
 | XGBoost | −0.0331 to −0.0059 |
 | Logistic Regression | −0.0107 to −0.0004 |
 
-Sequence models benefit from the additional one-purchase customers, while the tabular
-baselines do not.
+The paired estimates for both tabular baselines are negative at every gap.
 
-We also repeated the full hyperparameter search on the expanded cohort. XGBoost and
+We also repeated the hyperparameter search on the expanded cohort. XGBoost and
 Attention-LSTM selected the same configurations as before, and the other four models
-selected different ones. No model's test AP changed by more than 0.0035, and all four
-sequence models still scored higher than both baselines at every gap. The result is
-therefore not an artifact of reusing the primary configurations.
+selected different ones. The largest absolute test AP change was approximately 0.0035.
+Under the newly selected configurations, all four sequence models still scored above
+both baselines at every gap. The [verification guide](../../docs/reproduction.md#verify-saved-results)
+identifies the original validation screening scores needed to recreate the full tuning table.
 
 ### 7.3 Inactivity horizon
 
@@ -271,16 +273,14 @@ gap. These rankings rest on four held-out weeks, and the top two values differ b
 
 ## 8. Discussion
 
-**Sequence models help most when the warning is early.** The sequence-model advantage over
-the baselines is small and uncertain at short gaps and clear at 30 days. The baselines
-degrade as the gap grows, while the sequence models hold their AP. A possible reason is that
-the sequence models see the timing of purchases within the window, which matters more when
-the most recent month of behavior is unavailable.
+**The observed AP advantage is largest at 30 days.** Both baselines had lower mean AP at
+30 days than at zero. A possible explanation is that weekly sequence features retain the
+timing of purchases when the most recent month of behavior is unavailable.
 
-**Warnings can be issued 30 days earlier at little measured cost.** Every sequence model's AP changed
-by less than 0.01 between gap zero and gap 30, and none of these changes was distinguishable
-from zero. The practical reading is that a one-month-early warning loses little ranking
-quality in this dataset.
+**Sequence-model AP changes are imprecise.** Every sequence model's mean AP changed by
+less than 0.01 between gaps 0 and 30 days. The bootstrap intervals for those differences
+all include zero and allow losses of around 0.03 AP. These are results from the offline
+evaluation.
 
 **Attention is not an explanation of churn.** The attention weights are informative about
 recency and are relied on by the model, but they look the same for customers who churn and
@@ -289,9 +289,9 @@ customers who do not.
 ## 9. Limitations
 
 - **Sample size for model comparison.** The test period covers 9 weeks and 1,143 customers.
-  Customer-level intervals are about ±0.03 AP, which is wider than most differences between
-  sequence models. The choice of Attention-LSTM as the best architecture is a point estimate,
-  not a settled ranking.
+  Customer-level intervals are about ±0.03 AP, which is wider than most observed differences
+  between sequence models. Attention-LSTM's top rank is based on the mean AP point estimates.
+  The bootstrap evaluated sequence models against the baselines and against their own gap-zero AP.
 - **Label availability at warning time.** Purging makes adjacent splits' target windows
   disjoint, but at gaps of 14 and 30 days some warning dates precede the date on which the
   previous split's labels became known. A model deployed on those dates could not have used
@@ -309,12 +309,13 @@ customers who do not.
 
 ## 10. Conclusion
 
-On the UCI Online Retail II dataset, sequence models predicted 60-day purchase inactivity
-better than RFM and trend baselines when the warning was issued a month in advance, and their
-advantage over the baselines at shorter gaps was not statistically resolved. Warning up to 30
-days earlier did not produce a detectable loss in average precision. Sequence models, and GRU
-in particular, also gained from training on all active customers. Attention weights confirmed
-that the models rely on recent behavior, without separating churners from non-churners.
+In the offline Online Retail II evaluation, the largest observed AP advantages of the
+sequence models over the RFM and trend baselines occurred at the 30-day warning gap. At
+that gap, all eight unadjusted bootstrap intervals for the baseline comparisons were
+above zero. The AP changes across gaps were small in the point estimates and their
+intervals allow meaningful losses. In the matched cohort comparison, all four sequence
+models improved when trained on the expanded cohort, with the largest gains for GRU.
+Attention concentrated on recent behavior, with similar weight profiles for both outcomes.
 
 ## Tables
 

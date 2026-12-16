@@ -87,7 +87,7 @@ All four sequence models score higher full-expanded AP than both baselines at ev
 7, 14, and 30 days. At 0 days, GRU is 0.0001 AP higher than Attention-LSTM. On the matched
 established test rows, training on the expanded cohort raises the mean AP of all four
 sequence models at every gap: GRU by 0.0103 to 0.0216, CNN-LSTM by 0.0057 to 0.0158, LSTM by
-0.0084 to 0.0133, and Attention-LSTM by 0.0010 to 0.0070. It lowers the mean AP of XGBoost
-at every gap and of Logistic Regression at every gap except 30 days, where the change is
--0.0004.
+0.0084 to 0.0133, and Attention-LSTM by 0.0010 to 0.0070. Both baselines have lower
+mean AP on the matched test rows at every gap. The Logistic Regression difference at 30 days
+is about -0.0004 AP.
 

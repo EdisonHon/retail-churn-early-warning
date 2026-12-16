@@ -4,6 +4,31 @@ The [README](../README.md#results) links directly to the saved aggregate results
 experiments, follow the sections below from a clean clone. The commands use PowerShell and run
 from the repository root. Each Python command uses the checkout's virtual environment directly.
 
+## Verify saved results
+
+Download the ZIP and its companion SHA-256 from the corresponding Release. Compare the
+ZIP's SHA-256 with the checksum file and extract it into the root of the chosen checkout.
+Install the Python environment below before running the verification commands.
+
+| Saved results | Package and checkout | Verification |
+|---|---|---|
+| Primary experiment and original follow-up analyses | [Original Release](https://github.com/EdisonHon/retail-churn-early-warning/releases/tag/reproducibility-081cf36) at `081cf36` | Use `REPRODUCTION_PACKAGE.md` inside the ZIP. The attention analysis replays the saved checkpoints. |
+| Customer bootstrap and six-model expanded cohort | [Extended Release](https://github.com/EdisonHon/retail-churn-early-warning/releases/tag/extended-analyses-c530802) with verification code at `c08cf20` or a revision containing it | Use the commands below or the [Colab notebook](../notebooks/README.md). |
+| Expanded-cohort hyperparameter search | The same extended package and checkout, plus `screening_scores.yaml` from the original Colab run | The Release contains the frozen configurations, predictions, and test metrics. The 96 original validation screening scores are needed to recompute the configuration choices and regenerate the complete table. |
+
+For the extended package, generate the two tables immediately available from the saved artifacts.
+
+```powershell
+$ReviewTables = 'outputs/release_verification/tables'
+& $RepoPython scripts/significance_tests.py --table "$ReviewTables/primary_test_significance.csv"
+& $RepoPython scripts/run_expanded_cohort.py report --model-set six --table "$ReviewTables/expanded_cohort_test_comparison_six_models.csv"
+```
+
+To verify the complete tuning table when the screening scores are available, follow the
+[expanded-cohort tuning verification commands](hyperparameter_search.md#verify-the-published-table-with-saved-results).
+The `export-screening` command described there can generate the summary from the original
+screening run records.
+
 ## Install
 
 Replace `YOUR_REPOSITORY_URL` with the repository URL or a local Git repository path.
@@ -143,12 +168,12 @@ published aggregates under `reports/`.
 Run these blocks after the primary test audit. Keep `$RepoPython`, `$Device`, `$Selection`, and
 `$RunReports` from the preceding sections.
 
-### Attention and calibration
+### Attention, calibration, and bootstrap
 
-The attention analysis replays the frozen Attention-LSTM checkpoints. The calibration analysis
-uses the saved primary test probabilities. See the [attention methods](attention_analysis.md)
-the [calibration methods](calibration_analysis.md), and the
-[significance methods](significance_analysis.md).
+The attention analysis replays the frozen Attention-LSTM checkpoints. The calibration and
+bootstrap analyses use the saved primary test probabilities. See the methods for
+[attention](attention_analysis.md), [calibration](calibration_analysis.md), and the
+[customer bootstrap](significance_analysis.md).
 
 ```powershell
 & $RepoPython scripts/analyze_attention.py --device $Device --reports-root $RunReports
@@ -208,7 +233,8 @@ $LockedRun = "outputs/experiments/robustness/expanded_cohort_six_models"
 & $RepoPython scripts/evaluate_label_horizons.py report --selection $Selection --table "$RunReports/tables/label_horizon_test_comparison.csv"
 ```
 
-The three sensitivity experiments fit 48, 64, and 90 physical models, respectively. See the
+No clipping, the six-model expanded cohort, and the inactivity-horizon comparison fit 48,
+64, and 90 physical models, respectively. See the
 [no-clipping](no_clipping_sensitivity.md), [expanded-cohort](expanded_cohort_sensitivity.md), and
 [inactivity-horizon](label_horizon_sensitivity.md) notes for the comparison rules.
 
