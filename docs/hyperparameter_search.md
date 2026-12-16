@@ -55,24 +55,24 @@ Artifacts are stored under `outputs/experiments/robustness/expanded_cohort_searc
 
 ### Verify the published table with saved results
 
-The published comparison uses the second six-model run. The search lock step saves
-`screening_scores.yaml` with all 96 full-precision validation AP values. The
-`export-screening` command also creates this file from the original `run_config.json`
-and `validation_metrics.json` pairs in the screening directory. It needs the validation
-records for all four gaps, four candidates, and six models at seed 4776.
+Download the ZIP, its SHA-256 file, and the separate
+[screening_scores.yaml](https://github.com/EdisonHon/retail-churn-early-warning/releases/download/extended-analyses-c530802/screening_scores.yaml) attachment from the
+[Extended Release](https://github.com/EdisonHon/retail-churn-early-warning/releases/tag/extended-analyses-c530802). The YAML contains all 96 full-precision validation AP
+values across four gaps, four candidates, and six models at seed 4776.
+
+Follow the [saved-results guide](reproduction.md#verify-saved-results) to prepare the
+checkout and extract the ZIP. Save `screening_scores.yaml` in the checkout root or pass
+its download path with `--screening-summary`. The published comparison uses the second
+six-model run, stored in `expanded_cohort_six_models_v2`.
 
 ```powershell
-python scripts/search_expanded_hyperparameters.py export-screening --screening-summary screening_scores.yaml
+$LockedRun = 'outputs/experiments/robustness/expanded_cohort_six_models_v2'
+python scripts/search_expanded_hyperparameters.py report --locked-output $LockedRun --screening-summary screening_scores.yaml --table outputs/release_verification/tables/expanded_cohort_hyperparameter_search.csv
 ```
 
-The extended Release at `c530802` contains the frozen validation and test results but
-omits the search screening records. Obtain `screening_scores.yaml` from the original
-Colab run before using the following command to recreate the full table.
-
-```powershell
-$LockedRun = "outputs/experiments/robustness/expanded_cohort_six_models_v2"
-python scripts/search_expanded_hyperparameters.py report --locked-output $LockedRun --screening-summary screening_scores.yaml
-```
+For a fresh search, the `lock` step writes the summary. The `export-screening` command also
+creates it from the original `run_config.json` and `validation_metrics.json` pairs in the
+screening directory.
 
 ## Findings
 

@@ -16,15 +16,15 @@ It checks the ZIP against the uploaded SHA-256, verifies each data and experimen
 and opens a fresh source directory for each session. Cached ZIPs are keyed by Release
 tag and checksum.
 
-| Result | Default action |
+| Result | Verification |
 |---|---|
 | Primary customer bootstrap | Audit the frozen primary predictions and recreate the significance table. |
 | Expanded cohort, six models | Audit the saved six-model results and recreate the comparison table. |
-| Expanded-cohort hyperparameter search | Set `SCREENING_SUMMARY` to the original `screening_scores.yaml` to recreate the full tuning table. The Release contains the saved test results and omits the original screening records. |
+| Expanded-cohort hyperparameter search | Download [screening_scores.yaml](https://github.com/EdisonHon/retail-churn-early-warning/releases/download/extended-analyses-c530802/screening_scores.yaml), upload it to the Colab Files pane, and set `SCREENING_SUMMARY` to `/content/screening_scores.yaml` in Settings before running the notebook. |
 
 The default uses saved results and works with a CPU runtime. Use a GPU runtime and enable
 `RUN_TRAINING` to run both expanded-cohort experiments from scratch. The optional run
-writes to its own output directory, and the ZIP includes its fitted artifacts and the
+writes to its own output directory, and the ZIP includes the screening records and the
 portable screening scores. Each execution produces a separate results ZIP with the
 generated tables and their source information. Enable `SAVE_TO_DRIVE` to save it to
 Google Drive.

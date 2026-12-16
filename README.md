@@ -57,14 +57,14 @@ See the [temporal framing](docs/temporal_framing.md) and [input and split audit]
 - **Verify the original experiments.** The [original Release](https://github.com/EdisonHon/retail-churn-early-warning/releases/tag/reproducibility-081cf36)
   contains the data, frozen fits, and saved predictions for the primary experiment and its original follow-up analyses.
 - **Verify the added analyses.** The [extended Release](https://github.com/EdisonHon/retail-churn-early-warning/releases/tag/extended-analyses-c530802)
-  contains the saved inputs for regenerating the bootstrap and six-model expanded-cohort tables. It also contains
-  the selected fits and test results for the expanded-cohort tuning comparison. Recreating its full table
-  requires the original 96 validation screening scores in `screening_scores.yaml`.
+  contains the attachments needed to regenerate the bootstrap, six-model expanded-cohort, and
+  hyperparameter-search tables. Download the experiment ZIP, its SHA-256 file, and
+  [screening_scores.yaml](https://github.com/EdisonHon/retail-churn-early-warning/releases/download/extended-analyses-c530802/screening_scores.yaml) for the 96 validation screening scores.
 
 The [reproduction guide](docs/reproduction.md#verify-saved-results) identifies the checkout, assets,
 and commands for each verification path. It also documents installation and fresh training runs.
-The [Colab notebook](notebooks/retail_churn_colab.ipynb) can regenerate the two extended tables
-from the saved artifacts.
+The [Colab notebook](notebooks/retail_churn_colab.ipynb) can regenerate all three extended
+tables with the screening score attachment available in the runtime.
 
 ## Repository layout
 

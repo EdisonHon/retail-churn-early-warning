@@ -14,20 +14,26 @@ Install the Python environment below before running the verification commands.
 |---|---|---|
 | Primary experiment and original follow-up analyses | [Original Release](https://github.com/EdisonHon/retail-churn-early-warning/releases/tag/reproducibility-081cf36) at `081cf36` | Use `REPRODUCTION_PACKAGE.md` inside the ZIP. The attention analysis replays the saved checkpoints. |
 | Customer bootstrap and six-model expanded cohort | [Extended Release](https://github.com/EdisonHon/retail-churn-early-warning/releases/tag/extended-analyses-c530802) with verification code at `c08cf20` or a revision containing it | Use the commands below or the [Colab notebook](../notebooks/README.md). |
-| Expanded-cohort hyperparameter search | The same extended package and checkout, plus `screening_scores.yaml` from the original Colab run | The Release contains the frozen configurations, predictions, and test metrics. The 96 original validation screening scores are needed to recompute the configuration choices and regenerate the complete table. |
+| Expanded-cohort hyperparameter search | The same extended package and checkout, plus [screening_scores.yaml](https://github.com/EdisonHon/retail-churn-early-warning/releases/download/extended-analyses-c530802/screening_scores.yaml) from the Extended Release | Recompute the configuration choices from the 96 validation AP values and audit the selected fits against the saved test predictions. |
 
-For the extended package, generate the two tables immediately available from the saved artifacts.
+To verify the three extended tables, check out `c08cf20` or a revision containing the
+verification code, then extract the extended ZIP into that checkout. Save the separately
+downloaded `screening_scores.yaml` in the checkout root or set `$ScreeningScores` to its path.
+From the repository root, run the following commands.
 
 ```powershell
 $ReviewTables = 'outputs/release_verification/tables'
+$ScreeningScores = './screening_scores.yaml'
+$LockedRun = 'outputs/experiments/robustness/expanded_cohort_six_models_v2'
 & $RepoPython scripts/significance_tests.py --table "$ReviewTables/primary_test_significance.csv"
 & $RepoPython scripts/run_expanded_cohort.py report --model-set six --table "$ReviewTables/expanded_cohort_test_comparison_six_models.csv"
+& $RepoPython scripts/search_expanded_hyperparameters.py report --locked-output $LockedRun --screening-summary $ScreeningScores --table "$ReviewTables/expanded_cohort_hyperparameter_search.csv"
 ```
 
-To verify the complete tuning table when the screening scores are available, follow the
-[expanded-cohort tuning verification commands](hyperparameter_search.md#verify-the-published-table-with-saved-results).
-The `export-screening` command described there can generate the summary from the original
-screening run records.
+The commands audit and use saved predictions. Compare the generated CSVs with the
+[published tables](../reports/tables/). See the
+[tuning verification notes](hyperparameter_search.md#verify-the-published-table-with-saved-results)
+for details on the screening summary and the locked comparison run.
 
 ## Install
 
