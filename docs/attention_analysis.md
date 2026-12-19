@@ -45,11 +45,12 @@ between that state and the remaining weighted context.
 
 ## Reproduction
 
-For Figure 3 and the state-removal analysis, use the [original Release](reproduction.md#original-release)
-or complete the [primary experiment](reproduction.md#run-the-primary-experiment).
-The script replays frozen checkpoints against the saved predictions. The following
-command writes the two tables and the plot under `outputs/reproduced_reports/`.
+For Figure 3 and the state-removal analysis, use the [attention replay instructions](reproduction.md#attention-replay)
+with either experiment ZIP. This is the only published analysis that needs a new forward
+pass through the checkpoints. We reproduced the saved probabilities exactly on the original
+RTX 4080 SUPER. CPU replay exceeded the strict probability tolerance in all 12 fits.
 
-```powershell
-python scripts/analyze_attention.py --device auto --reports-root outputs/reproduced_reports
-```
+For a new [primary experiment](reproduction.md#run-the-primary-experiment), use the same
+device and numerical environment that produced the test predictions. The
+[follow-up commands](reproduction.md#attention-calibration-and-bootstrap) keep the
+regenerated tables and plot in `outputs/reproduced_reports/`.

@@ -5,12 +5,19 @@ figures in Git. No installation is needed to read them.
 
 | Goal | Steps |
 |---|---|
-| Check the primary results and original follow-ups | Install in the **original** checkout, then [verify the original Release](#original-release). |
-| Check the bootstrap, six-model cohort and retuning tables | Install in a clean **main** checkout, then [verify the extended Release](#extended-release). |
+| Verify the saved results locally | [Install on main](#install), extract the [extended package](#verify-saved-results) once, then run the [primary checks](#primary-and-follow-up-results) and [three extended analyses](#extended-release). |
+| Verify only the three extended tables | Use the [Colab notebook](../notebooks/README.md) on CPU or follow the [extended Release commands](#extended-release) after local installation and extraction. |
+| Check the original snapshot on its own | Install in the [original checkout](#install) and use the [original Release](#original-release). |
 | Fit new models | Install in a separate clean **main** checkout, [prepare the data](#prepare-the-data), then run the [validation check](#run-a-small-validation-check) or [full experiment](#run-the-primary-experiment). |
 
-Use one checkout per workflow. Both Releases and fresh training use some of the same paths
-under `data/` and `outputs/`. Mixing them can pair a checkpoint with the wrong run.
+**Choose the device for your goal.** On CPU the extended package reproduces ten tables
+and two figures from saved predictions, including all primary rankings and bootstrap
+comparisons. The remaining two tables and one figure require a separate
+[attention replay](#attention-replay) for which we verified the original CUDA environment.
+
+**One ZIP is enough.** The extended package includes the 1,807 data and experiment files
+from the original package with identical SHA-256 digests. Extract only one package per
+checkout. Keep fresh training in a separate checkout because it writes to the same paths.
 
 ## Install
 
@@ -91,8 +98,8 @@ contain the repository files only.
 
 | Checkout | Release assets |
 |---|---|
-| Original checkout at `081cf36` | [Original Release](https://github.com/EdisonHon/retail-churn-early-warning/releases/tag/reproducibility-081cf36) · `retail-churn-reproducibility-081cf36.zip` and checksum |
 | Current `main` | [Extended Release](https://github.com/EdisonHon/retail-churn-early-warning/releases/tag/extended-analyses-c530802) · `retail-churn-extended-analyses-c530802.zip` and checksum, plus [screening_scores.yaml](https://github.com/EdisonHon/retail-churn-early-warning/releases/download/extended-analyses-c530802/screening_scores.yaml) for Table D3 |
+| Original tag only (`081cf36`) | [Original Release](https://github.com/EdisonHon/retail-churn-early-warning/releases/tag/reproducibility-081cf36) · `retail-churn-reproducibility-081cf36.zip` and checksum |
 
 The clone commands set `$Package` for each checkout. Adjust `$Downloads` if you saved the
 files elsewhere. Verify the checksum before extracting the ZIP into the checkout root.
@@ -106,10 +113,19 @@ $Actual = (Get-FileHash -LiteralPath $Archive -Algorithm SHA256 -ErrorAction Sto
 if ($Expected -ne $Actual) { throw 'Release ZIP checksum mismatch' }
 & $RepoPython -m zipfile -e $Archive .
 if ($LASTEXITCODE -ne 0) { throw 'Release extraction failed' }
-$ReviewTables = 'outputs/release_verification/tables'
+$ReviewRoot = 'outputs/release_verification'
+$ReviewTables = "$ReviewRoot/tables"
 ```
 
 ### Original Release
+
+The original ZIP and tag `reproducibility-081cf36` cover the nine original CSVs and
+three figures. After the primary checks and optional attention replay, skip to
+[comparing files](#compare-the-regenerated-files) if you chose this snapshot.
+With the extended package, also run the [three extended analyses](#extended-release)
+in the same checkout.
+
+### Primary and follow-up results
 
 Audit the held-out predictions against the frozen thresholds and the test sample IDs.
 These commands read saved predictions and write new summaries under `outputs/`.
@@ -117,24 +133,52 @@ These commands read saved predictions and write new summaries under `outputs/`.
 ```powershell
 $RunLock = 'outputs/experiments/primary_60_day/frozen_validation_runs.json'
 & $RepoPython scripts/check_primary_test.py --lock $RunLock
-& $RepoPython scripts/summarize_primary_test.py --lock $RunLock --reports-root outputs/release_verification
+& $RepoPython scripts/summarize_primary_test.py --lock $RunLock --reports-root $ReviewRoot
 ```
 
 Expect **72 result slots and 64 prediction files**. Compare
 `$ReviewTables/primary_test_average_precision.csv` with the
 [reference table](../reports/tables/primary_test_average_precision.csv).
-For the original four-model expanded cohort, clipping, matched horizons, attention and
-calibration, follow `REPRODUCTION_PACKAGE.md` inside the ZIP. Attention requires replaying
-the saved checkpoints. No new fits are needed.
+The following commands check the original four-model expanded cohort, clipping,
+matched horizons and calibration using saved scores. Together with the primary summaries,
+these checks produce seven CSVs and two figures on either CPU or CUDA.
+
+```powershell
+& $RepoPython scripts/run_no_clipping.py report --table "$ReviewTables/no_clipping_test_comparison.csv"
+& $RepoPython scripts/run_expanded_cohort.py report --table "$ReviewTables/expanded_cohort_test_comparison.csv"
+& $RepoPython scripts/evaluate_label_horizons.py report --table "$ReviewTables/label_horizon_test_comparison.csv"
+& $RepoPython scripts/analyze_calibration.py --reports-root $ReviewRoot
+```
+
+### Attention replay
+
+**On CPU, skip this block.** Attention weights require inference from the 12 saved
+Attention-LSTM checkpoints. The published probabilities came from CUDA. Our CPU replay
+exceeded the existing numerical tolerance. This affects only the two attention tables
+and Figure 3. The ranking, calibration and bootstrap checks use saved probabilities.
+
+In the [published CUDA environment](#published-results-environment), run the following
+command for the [weight profiles](../reports/tables/attention_weight_profiles.csv),
+[readout ablation](../reports/tables/attention_readout_ablation.csv) and
+[attention figure](../reports/figures/attention_weight_profiles.png).
+
+```powershell
+& $RepoPython scripts/analyze_attention.py --device cuda --reports-root $ReviewRoot
+```
 
 ### Extended Release
 
-Use the current `main` checkout with the extended ZIP. The first two commands regenerate
-Tables C1–C2 and D2. The third uses the separately downloaded validation scores for all
-96 screening fits to check the configuration choices for D3.
+Use `main` with the extended ZIP. The older `REPRODUCTION_PACKAGE.md` inside this ZIP
+refers to the former development branch. The merged code uses `--model-set six` for D2
+and the separate 96 validation scores for D3. Use the commands below for this checkout.
+The [Colab notebook](../notebooks/README.md) handles these downloads and checks automatically.
 
 ```powershell
 $ScreeningScores = Join-Path $Downloads 'screening_scores.yaml'
+$ScoresHash = (Get-FileHash -LiteralPath $ScreeningScores -Algorithm SHA256 -ErrorAction Stop).Hash
+if ($ScoresHash -ne '2f7c965cb72b52da0cda40b5f57101d407a3d9e2d9b7d84629cee706c9af9dd5') {
+    throw 'Screening score checksum mismatch'
+}
 $LockedRun = 'outputs/experiments/robustness/expanded_cohort_six_models_v2'
 & $RepoPython scripts/significance_tests.py --table "$ReviewTables/primary_test_significance.csv"
 & $RepoPython scripts/run_expanded_cohort.py report --model-set six --table "$ReviewTables/expanded_cohort_test_comparison_six_models.csv"
@@ -142,18 +186,36 @@ $LockedRun = 'outputs/experiments/robustness/expanded_cohort_six_models_v2'
 ```
 
 The D2 and D3 comparisons use [different six-model runs](hyperparameter_search.md#verify-the-published-table-with-saved-results).
-Keep the `_v2` suffix for D3. Compare the three regenerated files to the
-[published tables](../reports/tables/) with the following PowerShell block.
+Keep the `_v2` suffix for D3. The bootstrap CSV contains 44 contrasts for C1 and C2.
+The other two CSVs each contain 24 model and gap combinations.
+
+### Compare the regenerated files
+
+The block below checks each expected CSV against the [published tables](../reports/tables/).
+On CPU it omits only the two files that need the attention replay. If you ran just the
+three extended analyses, set `$ExtendedOnly` to `$true`.
 
 ```powershell
-foreach ($Name in 'primary_test_significance.csv', 'expanded_cohort_test_comparison_six_models.csv', 'expanded_cohort_hyperparameter_search.csv') {
+$ExtendedOnly = $false
+$Names = Get-ChildItem -LiteralPath 'reports/tables' -Filter '*.csv' -Name
+if ($ExtendedOnly) {
+    $Names = @(
+        'primary_test_significance.csv'
+        'expanded_cohort_test_comparison_six_models.csv'
+        'expanded_cohort_hyperparameter_search.csv'
+    )
+} elseif ($Device -eq 'cpu') {
+    $Names = $Names | Where-Object { $_ -notlike 'attention_*' }
+}
+foreach ($Name in $Names) {
     git diff --no-index --ignore-cr-at-eol -- "reports/tables/$Name" "$ReviewTables/$Name"
     if ($LASTEXITCODE -ne 0) { throw "Check $Name against the published table" }
+    Write-Output "Matched $Name"
 }
 ```
 
-A match produces no diff. The [Colab instructions](../notebooks/README.md) describe the
-notebook workflow for these three tables.
+The plots are in `outputs/release_verification/figures/`. Compare them with the
+[reference figures](../reports/figures/). Plot rendering can vary by platform.
 
 ## Prepare the data
 
@@ -334,7 +396,23 @@ No clipping, the six-model expanded cohort, and the inactivity-horizon compariso
 | `outputs/reproduced_reports/` | Tables and figures from a fresh training run |
 | [Published tables](../reports/tables/) and [figures](../reports/figures/) | Checked-in aggregates for reviewing the reference experiment |
 
-## Earlier clean checkout verification
+## Verification record
+
+Two clean checkouts on Windows 11 used separate Python 3.14.6 environments with
+PyTorch 2.11.0+cpu. The original tag `081cf36` passed all 54 tests. The current checkout
+at `6ddb8c6`, which uses the experiment code from `ac59e4f`, passed all 62 tests.
+Both passed `pip check`. The verification used saved fits throughout.
+
+| Check | Observed result |
+|---|---|
+| Release integrity | Both ZIPs matched their SHA-256 files. All 1,808 original and 2,789 extended manifest entries matched. |
+| Primary predictions | The audit checked 72 result slots backed by 64 files and 443,328 stored prediction rows. |
+| Extended package on CPU | Ten CSVs matched after normalizing line endings. The AP and calibration PNGs were byte-identical. |
+| Attention replay | With the same 12 checkpoints and PyTorch 2.11.0+cu128, the RTX 4080 SUPER reproduced the saved probabilities exactly. On CPU, the largest absolute difference was 0.00023234. The audit retained `rtol=1e-6` and `atol=1e-7`. |
+| Combined results | All 12 CSVs matched the references after normalizing line endings. All three figures matched byte for byte with CUDA attention replay. |
+| Colab notebook | A local CPU run used the live private GitHub downloads with local substitutes for Colab Secrets and the browser download. The exported ZIP contained the three matching CSVs and the source record. Hosted Colab and Drive were outside this check. |
+
+### Earlier clean checkout verification
 
 On December 14, 2026, a fresh local clone of code revision `d7bf813` was tested on Windows 11
 x64 with Python 3.14.6 and a new virtual environment. The documented CPU install used
