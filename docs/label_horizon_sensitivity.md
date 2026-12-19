@@ -2,8 +2,9 @@
 
 For horizon `H`, a customer is positive if no valid purchase occurs from `T` through
 `T + H - 1`, inclusive. The 30-, 60-, and 90-day inputs use the established cohort, the same
-90-day observation windows, and the same 0-, 7-, 14-, and 30-day warning gaps. The first valid
-purchase on or after `T` determines all three labels. A positive 90-day label implies a
+90-day observation windows and all four primary gaps. **Table D4 evaluates four models at
+gaps of 0, 14 and 30 days.** The prepared 7-day rows have no fitted horizon comparison.
+The first valid purchase on or after `T` determines all three labels. A positive 90-day label implies a
 positive 60-day label, which implies a positive 30-day label.
 
 ## Matched calendar
@@ -30,12 +31,13 @@ evaluation.
 
 ## Input preparation
 
-From the repository root, follow the [primary input preparation](reproduction.md#prepare-the-data)
-and then run these commands.
+The [original Release](reproduction.md#original-release) supplies the saved results.
+For fresh inputs, complete [primary input preparation](reproduction.md#prepare-the-data)
+and run the following from the repository root.
 
 ```powershell
-python scripts/build_label_horizon_inputs.py
-python scripts/build_label_horizon_inputs.py --check-only
+& $RepoPython scripts/build_label_horizon_inputs.py
+& $RepoPython scripts/build_label_horizon_inputs.py --check-only
 ```
 
 The output directory is `data/processed/label_horizons/`. Each `horizon_*d/` subdirectory has
@@ -69,14 +71,12 @@ validation manifest with 24 reporting slots. The deterministic Logistic Regressi
 at each gap supplies its other two seed slots. The freeze replays every physical checkpoint
 on validation before recording the checkpoint checksum and the selected validation threshold.
 
-Use the completed [primary experiment](primary_experiment.md) and prepared matched inputs.
-For a fresh run, use the local selection and table paths in the
-[reproduction guide](reproduction.md#inactivity-horizons).
+After the [primary experiment](primary_experiment.md), use the [horizon commands](reproduction.md#inactivity-horizons)
+for fitting, freezing and testing. To inspect the endpoint jobs, use the local selection
+from that experiment.
 
 ```powershell
-python scripts/run_label_horizon_validation.py plan
-python scripts/run_label_horizon_validation.py fit --device cuda
-python scripts/run_label_horizon_validation.py freeze --device cuda
+& $RepoPython scripts/run_label_horizon_validation.py plan --selection $Selection
 ```
 
 The validation artifacts are stored under `outputs/experiments/robustness/label_horizons/`.
@@ -91,9 +91,7 @@ schedule. Each inactivity horizon adds ten physical fits and a 12-slot validatio
 The combined design has 90 physical fits across the 0-, 14-, and 30-day gaps.
 
 ```powershell
-python scripts/run_label_horizon_validation.py plan --gap 14
-python scripts/run_label_horizon_validation.py fit --gap 14 --device cuda
-python scripts/run_label_horizon_validation.py freeze --gap 14 --device cuda
+& $RepoPython scripts/run_label_horizon_validation.py plan --gap 14 --selection $Selection
 ```
 
 The added fits and manifests are under `outputs/experiments/robustness/label_horizons/gap_14d/`.
@@ -106,11 +104,6 @@ reporting slots. It uses the saved validation threshold for threshold-based metr
 continuous probabilities for AP. Every fit is evaluated on the same 3,091 customer-target
 pairs in the relevant gap, with labels defined by its horizon. Test predictions and metrics
 are kept locally under each group's `test/` directory.
-
-```powershell
-python scripts/evaluate_label_horizons.py test --device cuda
-python scripts/evaluate_label_horizons.py report
-```
 
 The [test comparison table](../reports/tables/label_horizon_test_comparison.csv) records
 mean AP, sample SD across physical fitted seeds, test and validation ranks among the four

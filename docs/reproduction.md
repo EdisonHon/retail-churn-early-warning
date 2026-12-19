@@ -1,47 +1,44 @@
 # Reproduce the experiments
 
-The [README](../README.md#results) links directly to the saved aggregate results. To run the
-experiments, follow the sections below from a clean clone. The commands use PowerShell and run
-from the repository root. Each Python command uses the checkout's virtual environment directly.
+For a quick review, the [report index](README.md) links the published numbers to CSVs and
+figures in Git. No installation is needed to read them.
 
-## Verify saved results
+| Goal | Steps |
+|---|---|
+| Check the primary results and original follow-ups | Install in the **original** checkout, then [verify the original Release](#original-release). |
+| Check the bootstrap, six-model cohort and retuning tables | Install in a clean **main** checkout, then [verify the extended Release](#extended-release). |
+| Fit new models | Install in a separate clean **main** checkout, [prepare the data](#prepare-the-data), then run the [validation check](#run-a-small-validation-check) or [full experiment](#run-the-primary-experiment). |
 
-Download the ZIP and its companion SHA-256 from the corresponding Release. Compare the
-ZIP's SHA-256 with the checksum file and extract it into the root of the chosen checkout.
-Install the Python environment below before running the verification commands.
-
-| Saved results | Package and checkout | Verification |
-|---|---|---|
-| Primary experiment and original follow-up analyses | [Original Release](https://github.com/EdisonHon/retail-churn-early-warning/releases/tag/reproducibility-081cf36) at `081cf36` | Use `REPRODUCTION_PACKAGE.md` inside the ZIP. The attention analysis replays the saved checkpoints. |
-| Customer bootstrap and six-model expanded cohort | [Extended Release](https://github.com/EdisonHon/retail-churn-early-warning/releases/tag/extended-analyses-c530802) with verification code at `c08cf20` or a revision containing it | Use the commands below or the [Colab notebook](../notebooks/README.md). |
-| Expanded-cohort hyperparameter search | The same extended package and checkout, plus [screening_scores.yaml](https://github.com/EdisonHon/retail-churn-early-warning/releases/download/extended-analyses-c530802/screening_scores.yaml) from the Extended Release | Recompute the configuration choices from the 96 validation AP values and audit the selected fits against the saved test predictions. |
-
-To verify the three extended tables, check out `c08cf20` or a revision containing the
-verification code, then extract the extended ZIP into that checkout. Save the separately
-downloaded `screening_scores.yaml` in the checkout root or set `$ScreeningScores` to its path.
-From the repository root, run the following commands.
-
-```powershell
-$ReviewTables = 'outputs/release_verification/tables'
-$ScreeningScores = './screening_scores.yaml'
-$LockedRun = 'outputs/experiments/robustness/expanded_cohort_six_models_v2'
-& $RepoPython scripts/significance_tests.py --table "$ReviewTables/primary_test_significance.csv"
-& $RepoPython scripts/run_expanded_cohort.py report --model-set six --table "$ReviewTables/expanded_cohort_test_comparison_six_models.csv"
-& $RepoPython scripts/search_expanded_hyperparameters.py report --locked-output $LockedRun --screening-summary $ScreeningScores --table "$ReviewTables/expanded_cohort_hyperparameter_search.csv"
-```
-
-The commands audit and use saved predictions. Compare the generated CSVs with the
-[published tables](../reports/tables/). See the
-[tuning verification notes](hyperparameter_search.md#verify-the-published-table-with-saved-results)
-for details on the screening summary and the locked comparison run.
+Use one checkout per workflow. Both Releases and fresh training use some of the same paths
+under `data/` and `outputs/`. Mixing them can pair a checkpoint with the wrong run.
 
 ## Install
 
-Replace `YOUR_REPOSITORY_URL` with the repository URL or a local Git repository path.
+The commands use PowerShell, Git and Python 3.11–3.14. Choose **one** clone command below.
+Run subsequent blocks in the same PowerShell session from that checkout's root.
+While the repository is private, cloning and downloading Release assets require access.
+
+**Current main** for the extended Release or fresh training. The merged verification code
+is available on `main` from commit `ac59e4f`. Use a different directory name for a second clone.
 
 ```powershell
-git clone "YOUR_REPOSITORY_URL" retail-churn-early-warning
-Set-Location retail-churn-early-warning
+git clone https://github.com/EdisonHon/retail-churn-early-warning.git retail-churn-current
+Set-Location retail-churn-current
+$Package = 'retail-churn-extended-analyses-c530802.zip'
+```
+
+**Original Release only.** Keep this guide open while working in the earlier tagged checkout.
+
+```powershell
+git clone --branch reproducibility-081cf36 https://github.com/EdisonHon/retail-churn-early-warning.git retail-churn-original
+Set-Location retail-churn-original
+$Package = 'retail-churn-reproducibility-081cf36.zip'
+```
+
+**Environment setup** applies to either checkout. The `$Package` variable is only
+used for saved results. You can skip the Release downloads for a new training run.
+
+```powershell
 python -m venv .venv
 $RepoPython = Join-Path $PWD '.venv/Scripts/python.exe'
 & $RepoPython -m pip install -e '.[dev,models]'
@@ -70,7 +67,8 @@ $Device = 'cpu'
 
 ### Published results environment
 
-The published experiments used Windows 11 x64, Python 3.14.6, and an NVIDIA GeForce RTX 4080 SUPER.
+The primary experiment used Windows 11 x64, Python 3.14.6 and an NVIDIA GeForce RTX 4080 SUPER.
+The six-model expanded cohort and its hyperparameter search ran on a Google Colab GPU.
 The main package versions are listed below. The install command resolves the
 ranges in [pyproject.toml](../pyproject.toml). Package versions, device, and numerical backends can
 affect fresh model fits and their validation scores.
@@ -84,7 +82,83 @@ affect fresh model fits and their validation scores.
 | OpenPyXL / PyYAML | 3.1.5 / 6.0.3 |
 | Matplotlib / pytest | 3.11.2 / 8.4.2 |
 
+## Verify saved results
+
+Skip this section for [fresh training](#prepare-the-data). For a saved run, finish
+[installation](#install) first. Download the named experiment ZIP and the matching
+`.zip.sha256` file to the same folder. GitHub's automatic **Source code** archives
+contain the repository files only.
+
+| Checkout | Release assets |
+|---|---|
+| Original checkout at `081cf36` | [Original Release](https://github.com/EdisonHon/retail-churn-early-warning/releases/tag/reproducibility-081cf36) · `retail-churn-reproducibility-081cf36.zip` and checksum |
+| Current `main` | [Extended Release](https://github.com/EdisonHon/retail-churn-early-warning/releases/tag/extended-analyses-c530802) · `retail-churn-extended-analyses-c530802.zip` and checksum, plus [screening_scores.yaml](https://github.com/EdisonHon/retail-churn-early-warning/releases/download/extended-analyses-c530802/screening_scores.yaml) for Table D3 |
+
+The clone commands set `$Package` for each checkout. Adjust `$Downloads` if you saved the
+files elsewhere. Verify the checksum before extracting the ZIP into the checkout root.
+
+```powershell
+$Downloads = Join-Path $HOME 'Downloads'
+$Archive = Join-Path $Downloads $Package
+
+$Expected = ((Get-Content -LiteralPath "$Archive.sha256" -Raw -ErrorAction Stop).Trim() -split '\s+')[0]
+$Actual = (Get-FileHash -LiteralPath $Archive -Algorithm SHA256 -ErrorAction Stop).Hash
+if ($Expected -ne $Actual) { throw 'Release ZIP checksum mismatch' }
+& $RepoPython -m zipfile -e $Archive .
+if ($LASTEXITCODE -ne 0) { throw 'Release extraction failed' }
+$ReviewTables = 'outputs/release_verification/tables'
+```
+
+### Original Release
+
+Audit the held-out predictions against the frozen thresholds and the test sample IDs.
+These commands read saved predictions and write new summaries under `outputs/`.
+
+```powershell
+$RunLock = 'outputs/experiments/primary_60_day/frozen_validation_runs.json'
+& $RepoPython scripts/check_primary_test.py --lock $RunLock
+& $RepoPython scripts/summarize_primary_test.py --lock $RunLock --reports-root outputs/release_verification
+```
+
+Expect **72 result slots and 64 prediction files**. Compare
+`$ReviewTables/primary_test_average_precision.csv` with the
+[reference table](../reports/tables/primary_test_average_precision.csv).
+For the original four-model expanded cohort, clipping, matched horizons, attention and
+calibration, follow `REPRODUCTION_PACKAGE.md` inside the ZIP. Attention requires replaying
+the saved checkpoints. No new fits are needed.
+
+### Extended Release
+
+Use the current `main` checkout with the extended ZIP. The first two commands regenerate
+Tables C1–C2 and D2. The third uses the separately downloaded validation scores for all
+96 screening fits to check the configuration choices for D3.
+
+```powershell
+$ScreeningScores = Join-Path $Downloads 'screening_scores.yaml'
+$LockedRun = 'outputs/experiments/robustness/expanded_cohort_six_models_v2'
+& $RepoPython scripts/significance_tests.py --table "$ReviewTables/primary_test_significance.csv"
+& $RepoPython scripts/run_expanded_cohort.py report --model-set six --table "$ReviewTables/expanded_cohort_test_comparison_six_models.csv"
+& $RepoPython scripts/search_expanded_hyperparameters.py report --locked-output $LockedRun --screening-summary $ScreeningScores --table "$ReviewTables/expanded_cohort_hyperparameter_search.csv"
+```
+
+The D2 and D3 comparisons use [different six-model runs](hyperparameter_search.md#verify-the-published-table-with-saved-results).
+Keep the `_v2` suffix for D3. Compare the three regenerated files to the
+[published tables](../reports/tables/) with the following PowerShell block.
+
+```powershell
+foreach ($Name in 'primary_test_significance.csv', 'expanded_cohort_test_comparison_six_models.csv', 'expanded_cohort_hyperparameter_search.csv') {
+    git diff --no-index --ignore-cr-at-eol -- "reports/tables/$Name" "$ReviewTables/$Name"
+    if ($LASTEXITCODE -ne 0) { throw "Check $Name against the published table" }
+}
+```
+
+A match produces no diff. The [Colab instructions](../notebooks/README.md) describe the
+notebook workflow for these three tables.
+
 ## Prepare the data
+
+Start here after installation for a new training run on `main`. Use a checkout without
+extracted Release artifacts. Stop if a command fails before continuing to the next stage.
 
 ```powershell
 & $RepoPython scripts/download_data.py
@@ -158,7 +232,7 @@ $RunReports = 'outputs/reproduced_reports'
 & $RepoPython scripts/summarize_primary_test.py --lock $RunLock --reports-root $RunReports
 ```
 
-Use the same `$Selection` in every downstream command that accepts it. The checked-in
+Pass `$Selection` to the downstream commands as shown below. The checked-in
 [published selection](../configs/primary_selected.yaml) includes full-precision validation
 scores. The lock compares these scores as well as the selected hyperparameters, so a fresh
 screening run writes its own selection under `outputs/`. Define a fresh selection path when
@@ -198,8 +272,10 @@ bootstrap analyses use the saved primary test probabilities. See the methods for
 
 ### Expanded cohort
 
-The default commands select the original four-model run. Use the following commands
-for the six-model extension. Both runs share the prepared expanded-cohort inputs.
+Build the inputs once. The six-model run below reproduces the design of Table D2 and
+supplies the reference fits for a new hyperparameter search. For the [earlier four-model run](expanded_cohort_sensitivity.md#original-four-model-run),
+use `--model-set four` throughout and name the output table `expanded_cohort_test_comparison.csv`.
+Both variants share the same prepared inputs.
 
 ```powershell
 & $RepoPython scripts/run_expanded_cohort.py build
@@ -213,18 +289,20 @@ for the six-model extension. Both runs share the prepared expanded-cohort inputs
 
 This stage repeats the primary hyperparameter search on the expanded cohort. It needs the
 completed expanded-cohort run from the previous section. See the
-[search methods](hyperparameter_search.md).
+[search methods](hyperparameter_search.md). Pass the same local `$Selection` used for the
+six-model run to `--locked-selection`. A fresh search produces its own screening scores.
+Its reference directory is the six-model run just created, without the Release's `_v2` suffix.
 
 ```powershell
-& $RepoPython scripts/search_expanded_hyperparameters.py plan
-& $RepoPython scripts/search_expanded_hyperparameters.py screen --device $Device
-& $RepoPython scripts/search_expanded_hyperparameters.py lock
-& $RepoPython scripts/search_expanded_hyperparameters.py changed
-& $RepoPython scripts/search_expanded_hyperparameters.py fit --device $Device
-& $RepoPython scripts/search_expanded_hyperparameters.py freeze --device $Device
-& $RepoPython scripts/search_expanded_hyperparameters.py test --device $Device
+& $RepoPython scripts/search_expanded_hyperparameters.py plan --locked-selection $Selection
+& $RepoPython scripts/search_expanded_hyperparameters.py screen --locked-selection $Selection --device $Device
+& $RepoPython scripts/search_expanded_hyperparameters.py lock --locked-selection $Selection
+& $RepoPython scripts/search_expanded_hyperparameters.py changed --locked-selection $Selection
+& $RepoPython scripts/search_expanded_hyperparameters.py fit --locked-selection $Selection --device $Device
+& $RepoPython scripts/search_expanded_hyperparameters.py freeze --locked-selection $Selection --device $Device
+& $RepoPython scripts/search_expanded_hyperparameters.py test --locked-selection $Selection --device $Device
 $LockedRun = "outputs/experiments/robustness/expanded_cohort_six_models"
-& $RepoPython scripts/search_expanded_hyperparameters.py report --locked-output $LockedRun --table "$RunReports/tables/expanded_cohort_hyperparameter_search.csv"
+& $RepoPython scripts/search_expanded_hyperparameters.py report --locked-selection $Selection --locked-output $LockedRun --table "$RunReports/tables/expanded_cohort_hyperparameter_search.csv"
 ```
 
 ### Inactivity horizons
@@ -252,10 +330,11 @@ No clipping, the six-model expanded cohort, and the inactivity-horizon compariso
 | `outputs/metrics/` | Data-quality, temporal framing, and dataset audits |
 | `outputs/experiments/primary_60_day/` | Screening and final fits, selection and validation locks, and held-out prediction files |
 | `outputs/experiments/robustness/` | Sensitivity checkpoints, validation locks, prediction files, and metrics |
-| `outputs/reproduced_reports/` | Tables and figures regenerated on this machine |
+| `outputs/release_verification/` | Summaries regenerated from the saved Release predictions using the commands above |
+| `outputs/reproduced_reports/` | Tables and figures from a fresh training run |
 | [Published tables](../reports/tables/) and [figures](../reports/figures/) | Checked-in aggregates for reviewing the reference experiment |
 
-## Clean checkout verification
+## Earlier clean checkout verification
 
 On December 14, 2026, a fresh local clone of code revision `d7bf813` was tested on Windows 11
 x64 with Python 3.14.6 and a new virtual environment. The documented CPU install used
@@ -268,5 +347,6 @@ PyTorch 2.11.0+cpu, NumPy 2.5.5, PyYAML 6.0.5, and scikit-learn 1.10.0.
 | Small CPU validation run | Logistic Regression and one-epoch Attention-LSTM each produced 6,135 aligned validation predictions. The saved Attention-LSTM checkpoint reproduced its validation probabilities. |
 | Local selection path and job plans | A separate check using the archived screening artifacts generated a local lock and used it to plan downstream fits. The study plans covered 96 primary screening runs and 48, 40, and 90 sensitivity fits. |
 
-This verifies the installation, inputs, smoke runs, and configuration handoff from a fresh clone.
-The published test aggregates are from the separately audited full CUDA experiments.
+These checks covered the original four-model expanded cohort at `d7bf813`. The six-model
+extension and expanded-cohort search were added later. The published test aggregates come
+from the separately audited GPU experiments.

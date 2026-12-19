@@ -45,13 +45,11 @@ between that state and the remaining weighted context.
 
 ## Reproduction
 
-Use the prepared primary data, frozen validation manifest, and saved primary test
-predictions. Run from the repository root.
+For Figure 3 and the state-removal analysis, use the [original Release](reproduction.md#original-release)
+or complete the [primary experiment](reproduction.md#run-the-primary-experiment).
+The script replays frozen checkpoints against the saved predictions. The following
+command writes the two tables and the plot under `outputs/reproduced_reports/`.
 
 ```powershell
-python scripts/analyze_attention.py --device cuda
+python scripts/analyze_attention.py --device auto --reports-root outputs/reproduced_reports
 ```
-
-The script generates the two aggregate CSVs under `reports/tables/` and the figure under
-`reports/figures/`. The saved test and training artifacts remain under
-`outputs/experiments/primary_60_day/`.

@@ -43,12 +43,11 @@ for small differences and for points based on few test samples.
 
 ## Reproduction
 
-Use the completed primary experiment with its prepared inputs, frozen validation manifest,
-and saved test predictions. Run from the repository root.
+Use the [original Release](reproduction.md#original-release) or the completed
+[primary experiment](reproduction.md#run-the-primary-experiment). The script audits the
+saved predictions and regenerates the metrics and bin counts for Tables 2 and B1 and the
+reliability plot for Figure B1 under `outputs/reproduced_reports/`.
 
 ```powershell
-python scripts/analyze_calibration.py
+python scripts/analyze_calibration.py --reports-root outputs/reproduced_reports
 ```
-
-The script audits the original test predictions, then writes the two aggregate CSVs under
-`reports/tables/` and the figure under `reports/figures/`.

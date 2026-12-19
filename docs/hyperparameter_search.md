@@ -28,28 +28,22 @@ the same expanded validation split, their mean test AP, and the test AP change. 
 and searched test ranks use all six models. Positive AP change means the searched
 configuration scored higher on the test rows.
 
-The searched configurations are selected on validation data, so their validation AP is never
-lower than the locked one. The test AP change is the comparison of interest.
+The search includes the locked candidate, so the winning mean validation AP across gaps
+can only stay the same or improve. Test AP can move in either direction.
 
 ## Reproduction
 
-Use the prepared expanded-cohort inputs and the completed six-model expanded-cohort run,
-which supplies the test results of the models that keep the locked configuration.
+To check Table D3 without training, use the [saved results](#verify-the-published-table-with-saved-results).
+For a new search, first complete the [six-model run](reproduction.md#expanded-cohort).
+Its predictions supply the test results for models that keep their locked configurations.
+Use the same `$Selection` file as in that run.
 
-```powershell
-python scripts/search_expanded_hyperparameters.py plan
-python scripts/search_expanded_hyperparameters.py screen --device cuda
-python scripts/search_expanded_hyperparameters.py lock
-python scripts/search_expanded_hyperparameters.py changed
-python scripts/search_expanded_hyperparameters.py fit --device cuda
-python scripts/search_expanded_hyperparameters.py freeze --device cuda
-python scripts/search_expanded_hyperparameters.py test --device cuda
-python scripts/search_expanded_hyperparameters.py report --locked-output outputs/experiments/robustness/expanded_cohort_six_models
-```
+The [fresh search commands](reproduction.md#expanded-cohort-hyperparameter-search) pass
+`--locked-selection $Selection` throughout. The last step compares the new search with
+`outputs/experiments/robustness/expanded_cohort_six_models/`.
 
-Use `--locked-output` to identify the six-model run used as the comparison. The
-`changed` step lists the models that selected a different configuration. The
-report reuses the locked results for every model that selected the same configuration.
+The `changed` step lists models that selected a different configuration. The `report`
+step reads the reference predictions from `--locked-output`.
 The screening and fitting steps can resume from completed runs with matching settings.
 Artifacts are stored under `outputs/experiments/robustness/expanded_cohort_search/`.
 
@@ -61,14 +55,11 @@ Download the ZIP, its SHA-256 file, and the separate
 values across four gaps, four candidates, and six models at seed 4776.
 
 Follow the [saved-results guide](reproduction.md#verify-saved-results) to prepare the
-checkout and extract the ZIP. Save `screening_scores.yaml` in the checkout root or pass
-its download path with `--screening-summary`. The published comparison uses the second
-six-model run, stored in `expanded_cohort_six_models_v2`.
-
-```powershell
-$LockedRun = 'outputs/experiments/robustness/expanded_cohort_six_models_v2'
-python scripts/search_expanded_hyperparameters.py report --locked-output $LockedRun --screening-summary screening_scores.yaml --table outputs/release_verification/tables/expanded_cohort_hyperparameter_search.csv
-```
+checkout and extract the ZIP. The [extended Release commands](reproduction.md#extended-release)
+pass the separate YAML file with `--screening-summary` and identify the second six-model
+run, `expanded_cohort_six_models_v2`, with `--locked-output`. The resulting
+[Table D3 data](../reports/tables/expanded_cohort_hyperparameter_search.csv) use
+`test_ap_change` for each model and gap.
 
 For a fresh search, the `lock` step writes the summary. The `export-screening` command also
 creates it from the original `run_config.json` and `validation_metrics.json` pairs in the
@@ -106,7 +97,7 @@ Repeating the search did not change the conclusions of the expanded-cohort compa
   selection made on validation data.
 
 The locked test AP in the table comes from a second six-model expanded-cohort run on the same
-Colab GPU. It differs from the published [six-model table](expanded_cohort_sensitivity.md) by
+Colab GPU. It differs from the [Table D2 results](../reports/tables/expanded_cohort_test_comparison_six_models.csv) by
 at most 0.0017 AP because the fits were repeated. The locked and searched fits use the same
 test samples and reporting seeds. The report audits both sets of predictions.
 

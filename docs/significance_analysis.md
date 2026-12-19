@@ -31,12 +31,14 @@ intervals and p-values for individual contrasts as an exploratory analysis acros
 
 ## Reproduction
 
-Use the completed [primary experiment](primary_experiment.md) from the repository root.
+To reproduce Tables C1 and C2 from saved results, follow the
+[extended Release instructions](reproduction.md#extended-release).
+For a new [primary experiment](primary_experiment.md), run the command below after test evaluation.
 The script audits all 72 frozen result slots and 64 prediction files against the primary
 protocol, validation lock, test sample metadata, and saved metrics before resampling.
 
 ```powershell
-python scripts/significance_tests.py
+python scripts/significance_tests.py --table outputs/reproduced_reports/tables/primary_test_significance.csv
 ```
 
 The [significance table](../reports/tables/primary_test_significance.csv) contains 44 rows:
@@ -61,8 +63,10 @@ At 30 days, every sequence model scored higher AP than both baselines. The obser
 differences range from 0.0324 to 0.0543, the interval lower bounds range from 0.0024 to
 0.0207, and the p-values range from 0.0010 to 0.0360.
 
-At 0 and 7 days, the observed advantages of 0.0109 to 0.0288 have intervals that include
-zero, with p-values from 0.0740 to 0.5007. At 14 days, the interval for Attention-LSTM
+At 0 and 7 days, all 16 intervals include zero. The observed differences range from
+0.0095 AP (GRU versus XGBoost at 7 days) to 0.0288 AP (Attention-LSTM versus Logistic
+Regression at 7 days), with p-values from 0.0740 to 0.5007.
+At 14 days, the interval for Attention-LSTM
 against Logistic Regression excludes zero, with a difference of 0.0366 and a p-value of
 0.0260. The interval for Attention-LSTM against XGBoost at 14 days has a lower bound of
 -0.0004.
@@ -72,6 +76,8 @@ observed changes range from -0.0092 to 0.0060. Across these contrasts, the lowes
 endpoint is -0.033 and the highest is 0.027. The results are consistent with losses of
 about 0.03 AP for some sequence models at earlier gaps.
 
-The customer-level intervals span a wider range than the reported seed standard deviations
-of 0.001 to 0.013. Bootstrap comparisons cover the two baselines and each sequence model's
+The [primary AP table](../reports/tables/primary_test_average_precision.csv) reports seed
+standard deviations from 0.0004 to 0.0134 across the stochastic models. The bootstrap
+intervals instead capture variation across customers for each contrast. Bootstrap comparisons
+cover the two baselines and each sequence model's
 own changes across gaps. The relative ranks of the four sequence models are point estimates.

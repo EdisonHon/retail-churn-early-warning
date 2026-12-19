@@ -1,12 +1,25 @@
 # Primary Experiment Protocol
 
-The primary experiment uses the approved offline chronological split and the existing prepared
-dataset. There are 45 training weeks, 10 validation weeks, and 9 test weeks. Each warning
+This offline comparison uses the [purged chronological split](model_input_audit.md#purged-chronological-split).
+There are 45 training weeks, 10 validation weeks and 9 test weeks. Each warning
 gap uses 38,104 training rows, 6,135 validation rows, and 6,927 test rows. The four warning
 gaps are 0, 7, 14, and 30 days, with matched customer-target pairs and labels.
 
-Use the [reproduction guide](reproduction.md#run-the-primary-experiment) for installation,
-data preparation, and the full sequence of commands from a clean clone.
+For [Table 1 and Figure 2](README.md#from-a-question-to-a-result), use the
+[original Release](reproduction.md#original-release) to audit saved predictions or the
+[training guide](reproduction.md#run-the-primary-experiment) to fit new models.
+The commands here assume `python` points to the installed project environment.
+
+## How to count the runs
+
+| Stage | New fits | What carries forward |
+|---|---:|---|
+| Validation screening | 96 | Six models × four candidates × four gaps at seed 4776. The six selected configurations give 24 winning fits across gaps. |
+| Remaining seeds | 40 | Five stochastic models × four gaps × two more seeds. Logistic Regression reuses its one fit per gap. |
+| Held-out test | 0 | The 24 winners and 40 additional fits produce 64 prediction files for 72 model, gap and seed combinations. |
+
+The full primary training run therefore uses **136 fits**. Test AP uses continuous scores.
+The frozen validation cutoffs apply to precision, recall and F1.
 
 ## Fixed model search
 
@@ -21,8 +34,10 @@ schedule. The grid is expanded on top of the starting configurations under
 | XGBoost | Tree depth of 3 or 6, then minimum child weight of 5 or 1. Shallower trees and larger minimum child weights come first. Validation AP picks the best iteration, with a limit of 500 rounds and patience of 30. |
 | LSTM, GRU, CNN-LSTM, Attention-LSTM | Hidden size of 64 or 128, then learning rate of 0.001 or 0.0003. Each model uses batch size 256, dropout 0.2, AdamW, weight decay 0.0001, and unweighted binary cross-entropy with logits. Training runs for up to 40 epochs with patience of 6 on validation AP. |
 
-The convolution width, convolution channels, attention size, and recurrent depth are kept
-at their existing values. The primary sequence input is the standard weekly variant.
+The [CNN-LSTM](../src/retail_churn/models/cnn_lstm.py) convolves over time before the LSTM.
+The [Attention-LSTM](../src/retail_churn/models/attention_lstm.py) learns weights over the
+recurrent states of all 13 bins. Convolution width and channels, attention size and
+recurrent depth stay fixed. All four networks use the [same weekly input](model_input_audit.md#neural-input).
 
 ## Screening and the first lock
 
@@ -36,8 +51,8 @@ at their existing values. The primary sequence input is the standard weekly vari
 3. Record one selected configuration for each model. This is the first lock. Each gap
    keeps its own fitted weights and validation threshold.
 
-The planning and status commands display runs without fitting models. The execution command
-is an explicit validation-only action for the approved screening stage.
+The `plan` and `status` commands inspect the run list. The `run` command fits the
+pending candidates and evaluates them on validation data.
 
 ```powershell
 python scripts/screen_primary_models.py plan
@@ -45,7 +60,7 @@ python scripts/screen_primary_models.py status
 python scripts/screen_primary_models.py run
 ```
 
-Use `--model` and `--gap` to select subsets of validation fits. The runner checks the approved
+Use `--model` and `--gap` to select subsets of validation fits. The runner checks the configured
 split sizes, and it skips complete runs with matching settings. It reports conflicting run
 directories for review and preserves their contents. Each completed run stores its full model
 settings, protocol fingerprint, fitted checkpoint, validation predictions, threshold, and

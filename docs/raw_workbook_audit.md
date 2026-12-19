@@ -30,9 +30,8 @@ transactions and the final model input counts, see the [model input audit](model
 | Valid date range | 2009-12-01 to 2011-12-09 |
 
 For label construction, a valid purchase requires a known customer ID, a non-cancelled
-invoice, positive quantity, positive price, and a valid timestamp. Cancellation and return
-records should remain available as historical input features, but they must not count as future
-purchase activity when assigning inactivity labels.
+invoice, positive quantity, positive price, and a valid timestamp. Cancellations and returns contribute
+to the historical inputs. They do not count as purchases in the inactivity label.
 
 ## Customer sparsity
 
@@ -46,9 +45,8 @@ purchase activity when assigning inactivity labels.
 - 1,689 customers (28.73%) have purchases on only one day.
 
 This makes the cohort definition a substantive modeling decision. Including every observed
-customer turns much of the task into first-to-second-purchase prediction. The main experiments
-should therefore distinguish all active customers from established customers with at least two
-historical purchase days.
+customer turns much of the task into first-to-second-purchase prediction. We compare [established and all-active customers](expanded_cohort_sensitivity.md)
+using the same eligibility window.
 
 ## Inactivity labels
 
@@ -58,21 +56,10 @@ It has now been superseded by the paired rolling-window analysis in
 while only the observation cutoff changes with the warning gap. Consequently, the label rate is
 identical across gaps for the same customer-target sample.
 
-## Provisional design recommendation
+## From workbook rows to model inputs
 
-1. Describe the target as **future purchasing inactivity**, not directly observed permanent churn.
-2. Use a 90-day observation window, a 60-day primary inactivity horizon, and warning gaps of
-   0, 7, 14, and 30 days.
-3. Use established customers with at least two historical purchase days as the primary cohort;
-   repeat the main comparison on all active customers as a robustness check.
-4. Compare event-sequence and calendar-bin representations before locking the neural input:
-   transaction histories are sparse, so a 90-step daily sequence may contain mostly zeros.
-5. Use purged chronological splits to keep target label windows disjoint at split
-   boundaries. See the [model input audit](model_input_audit.md#purged-chronological-split) for
-   the implemented boundary rule.
-6. Keep XGBoost on RFM and trend features as a strong baseline. A finding that it outperforms the
-   sequence models would be scientifically meaningful for sparse retail histories.
-
-The temporal-framing analysis confirmed these choices and recommends a 13-step weekly sequence
-as the primary neural input. See [`temporal_framing.md`](temporal_framing.md) for the evidence.
-
+The counts above describe the workbook as received. Of 824,364 timestamped rows with a
+known customer, 14,803 were extra copies across the two sheets. Removing those copies
+left 809,561 rows, including 791,045 valid purchase rows. The preparation step kept
+repeated rows within a single sheet. See [transaction preparation](../src/retail_churn/data/prepare.py)
+and the [model input audit](model_input_audit.md) for the cleaned data used in the experiments.

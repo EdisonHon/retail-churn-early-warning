@@ -16,16 +16,13 @@ their original tabular test results as references in both sets of rankings.
 
 ## Reproduction
 
-From the repository root, use the existing model inputs and the completed
-[primary experiment](primary_experiment.md). For a fresh run, pass the selection and table
-paths from the [reproduction guide](reproduction.md#no-clipping).
+Use the [original Release](reproduction.md#original-release) to review Table D1 without
+retraining. For new fits, complete the [primary experiment](primary_experiment.md), then
+follow the [no-clipping commands](reproduction.md#no-clipping) using the same selection file.
+To inspect the jobs first, run the following from the repository root.
 
 ```powershell
-python scripts/run_no_clipping.py plan
-python scripts/run_no_clipping.py fit --device cuda
-python scripts/run_no_clipping.py freeze --device cuda
-python scripts/run_no_clipping.py test --device cuda
-python scripts/run_no_clipping.py report
+& $RepoPython scripts/run_no_clipping.py plan --selection $Selection
 ```
 
 The fit command checks alignment of the two input variants and resumes matching completed

@@ -15,6 +15,25 @@ This audit covers the primary model inputs for established customers, a 90-day o
 window, a fixed 60-day inactivity target, and warning gaps of 0, 7, 14, and 30 days.
 See the [primary experiment protocol](primary_experiment.md) for the subsequent model fits.
 
+## Tabular input and alignment
+
+The [feature builder](../src/retail_churn/features/rfm_trend.py) computes 15 predictors for
+Logistic Regression and XGBoost. Each row represents one customer, target date and gap.
+
+| Group | Features |
+|---|---|
+| Recency, frequency and monetary value | Days since the last purchase, invoice count, purchase revenue |
+| Activity | Purchase days, active time bins, product-day variety |
+| Order size | Average order value and average quantity per order |
+| Cancellations and returns | Cancelled share of invoices and return value divided by purchase revenue |
+| Change over time | Changes in invoice count and revenue over the latest 30 days versus the preceding 30, plus the two weekly slopes |
+| History | Days since the customer's first observed purchase at the cutoff |
+
+Recency and tenure can use purchases before the 90-day window. Both respect the observation
+cutoff. The [loader](../src/retail_churn/data/model_inputs.py) selects one active split and
+one gap, joins the table by `SampleID` and uses those IDs as row indices in the weekly array.
+Customer IDs, dates, split, gap, sample IDs and labels stay outside the predictors.
+
 ## Neural input
 
 Each sample is stored as an unscaled `13 x 8` array. The first relative-time bin contains the
@@ -51,11 +70,24 @@ anchors, 64 are retained for modeling and 16 are assigned to purge intervals.
 | Test | 2011-08-15 to 2011-10-10 | 9 | 6,927 | 27,708 | 1,143 | 24.21% |
 
 The final training target ends on 2011-04-07 and validation begins on 2011-04-11. The final
-validation target ends on 2011-08-11 and testing begins on 2011-08-15. Therefore, neither split
-boundary has overlapping label windows. Some warnings for longer gaps fall before all
-labels in the preceding split have matured. By construction this check establishes disjoint
-target windows. A historical replay at the warning date also needs to check availability
-of training and validation labels at that date.
+validation target ends on 2011-08-11 and testing begins on 2011-08-15. Neither boundary
+has overlapping label windows.
+
+**Label availability at the warning date is a separate question.** The last validation
+label becomes available on August 12. The 30-day warning for the first test target
+would have been issued on July 16. A threshold chosen on the full validation split
+could only be fixed after that warning.
+
+| Gap | Validation warnings before all training labels mature | Test warnings before all validation labels mature |
+|---:|---:|---:|
+| 0 days | 0 of 10 | 0 of 9 |
+| 7 days | 1 of 10 | 1 of 9 |
+| 14 days | 2 of 10 | 2 of 9 |
+| 30 days | 4 of 10 | 4 of 9 |
+
+These counts follow the [loader's label availability check](../src/retail_churn/data/model_inputs.py).
+The offline comparison keeps the same target weeks for all models. To replay a historical
+warning, training and threshold selection would have to use only labels available on that date.
 
 The retained-anchor proportions are 70.31% train, 15.63% validation, and 14.06% test, which is
 the closest whole-anchor allocation to 70/15/15 after purging.
@@ -114,4 +146,3 @@ The no-clipping array keeps `log1p` and fits its own standardization on unclippe
 Both sets of parameters are stored in `data/processed/weekly_preprocessing_parameters.json`.
 Purge rows remain in the saved artifacts for alignment and are excluded from training and
 evaluation.
-

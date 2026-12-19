@@ -1,7 +1,8 @@
 # Literature Map
 
-This note records the papers selected for the two-page proposal and how the project differs from
-them.
+This note covers the papers selected for the [proposal](../reports/proposal/proposal.pdf).
+See Section 2 of the [final report](../reports/final/final_report.pdf) for the full discussion
+and the [BibTeX file](../reports/references.bib) for the proposal references.
 
 ## Closest application papers
 
@@ -48,11 +49,11 @@ them.
 - Bahdanau, Cho, and Bengio, [Neural Machine Translation by Jointly Learning to Align and
   Translate](https://arxiv.org/abs/1409.0473), 2014/2015.
 
-## Proposed originality statement
+## Contribution of the comparison
 
-The contribution is not a new recurrent cell. It is a leakage-aware experimental design for
-retail inactivity prediction that holds the future target and customer-target cohort fixed while
-moving the observation cutoff backward. This separates the value of earlier warning from changes
-in label definition or sample composition. The study also tests whether additional sequence-model
-complexity is justified when the median 90-day history contains only two to three invoices.
-
+We hold each customer, target date and label fixed while moving the observation cutoff
+backward. This separates changes in lead time from changes in the outcome or test population.
+The [paired customer bootstrap](significance_analysis.md) addresses two distinct questions.
+How far apart are the models at a given gap? How much does a given model's AP change
+when we warn earlier? The [results guide](README.md#check-one-result-by-hand) works through
+both comparisons for Attention-LSTM.
